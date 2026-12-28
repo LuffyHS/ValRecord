@@ -3,8 +3,10 @@
 //! De cada segundo gravado, só um quadro é decodificado, por um ffmpeg que fica
 //! esperando com prioridade baixa. São uns 10 ms de CPU por segundo, sem tocar na GPU.
 use crate::cor;
-use crate::detector::{self, Contador, Quadro, Tipo, BYTES, H, W, X, Y};
+use crate::detector::Tipo;
 use crate::ff;
+use crate::registro;
+use crate::tela::{self, Tela, Vigia};
 use anyhow::{Context, Result};
 use std::collections::VecDeque;
 use std::io::{Read, Write};
@@ -30,9 +32,9 @@ pub enum Visto {
 }
 
 impl Olho {
-    pub fn abrir(cor: cor::Linha, contar: impl Fn(Visto) + Send + 'static) -> Result<Self> {
+    pub fn abrir(cor: cor::Linha, tela: Option<Tela>, contar: impl Fn(Visto) + Send + 'static) -> Result<Self> {
         // O `scale` só trabalha se a gravação não for 1080p.
-        let corte = format!("scale=1920:1080,crop={W}:{H}:{X}:{Y}");
+        let corte = tela::filtro("", tela);
         // Uma thread só na entrada e na saída: com várias, o ffmpeg segura um quadro
         // por núcleo antes de entregar, e a resposta chegaria muitos segundos depois.
         let mut p = ff::comando("ffmpeg", true)
@@ -59,14 +61,14 @@ impl Olho {
         let fechando = Arc::new(AtomicBool::new(false));
         let fim = fechando.clone();
         let ler = std::thread::spawn(move || {
-            let mut quadro = vec![0u8; BYTES];
-            let mut contador = Contador::default();
+            let mut vigia = Vigia::novo(tela);
+            let mut quadro = vec![0u8; vigia.bytes()];
             while saida.read_exact(&mut quadro).is_ok() {
                 let Some(t) = t.lock().unwrap().pop_front() else { break };
-                detector::dessaturar(&mut quadro, cor.em(t));
-                let q = Quadro::novo(&quadro);
-                let novas = contador.quadro(t, &detector::linhas(q));
-                contar(Visto::Ate(t, novas.iter().map(|l| (l.tipo, detector::recorte(q, l))).collect()));
+                contar(Visto::Ate(t, vigia.quadro(t, &mut quadro, cor.em(t))));
+            }
+            if tela.is_some() {
+                registro::anotar(&format!("tela fora do 16:9: kill feed na leitura {:?}", vigia.certa()));
             }
             let _ = p.wait();
             if !fim.load(SeqCst) || !t.lock().unwrap().is_empty() {
@@ -89,5 +91,50 @@ impl Olho {
         for l in self.linhas {
             let _ = l.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// Durante a partida, com a tela em 4:3: cada quadro é respondido antes de o próximo chegar,
+    /// e as kills são as mesmas. `VALRECORD_CLIPE=... cargo test ao_vivo_em_4_3`.
+    #[test]
+    fn ao_vivo_em_4_3() {
+        let Some(clipe) = std::env::var_os("VALRECORD_CLIPE").map(std::path::PathBuf::from) else { return };
+        let saturacao = std::env::var("VALRECORD_CLIPE_COR").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0);
+        let certo: Vec<_> = ff::achar_eventos(&clipe, saturacao, None).unwrap().0.iter().map(|a| a.tipo).collect();
+        let o = ff::comando("ffmpeg", true)
+            .args(["-v", "error", "-i"])
+            .arg(&clipe)
+            .args(["-vf", "crop=1440:1080:480:0,pad=1920:1080:240:0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-g", "60", "-sc_threshold", "0", "-bf", "0"])
+            .args(["-c:a", "aac", "-f", "mp4", "-movflags", "+empty_moov+default_base_moof+frag_keyframe+skip_trailer", "-"])
+            .output()
+            .unwrap();
+        assert!(o.status.success());
+        let (cab, frags) = crate::mp4::testes::tudo(&o.stdout);
+        let (tx, rx) = channel();
+        let tela = Tela { area: [0.125, 0.0, 0.75, 1.0], aspecto: 4.0 / 3.0 };
+        let olho = Olho::abrir(cor::Linha::nova(saturacao), Some(tela), move |v| drop(tx.send(v))).unwrap();
+        let (mut achou, mut pior) = (Vec::new(), 0.0f64);
+        for f in &frags {
+            let antes = std::time::Instant::now();
+            olho.olhar(f.t, f.quadro_chave(&cab).unwrap());
+            match rx.recv_timeout(std::time::Duration::from_secs(3)) {
+                Ok(Visto::Ate(t, novas)) => {
+                    assert_eq!(t, f.t);
+                    achou.extend(novas.into_iter().map(|n| n.0));
+                }
+                _ => panic!("sem resposta em {}", f.t),
+            }
+            // O primeiro ainda espera o ffmpeg abrir.
+            if f.n > 0 {
+                pior = pior.max(antes.elapsed().as_secs_f64());
+            }
+        }
+        olho.fechar();
+        println!("{} quadros, o mais lento em {:.0} ms: {achou:?}", frags.len(), pior * 1000.0);
+        assert_eq!(achou, certo);
     }
 }

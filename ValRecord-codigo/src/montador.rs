@@ -14,7 +14,7 @@ const INDICE_DESTAQUE: u64 = 1 << 20;
 const INDICE_INTEIRA: u64 = 4 << 20;
 /// Jogadas mais próximas que isso viram uma só, sem corte no meio.
 const EMENDA_S: f64 = 2.0;
-/// Memória máxima esperando o olho. Passou disso, ele travou.
+/// Memória máxima esperando o olho. Passou disso, e ele está atrasado, ele travou.
 const LIMITE: usize = 250 << 20;
 
 pub struct Montador {
@@ -97,7 +97,7 @@ impl Montador {
         self.recebido_ate = f.fim;
         self.na_memoria += f.bytes();
         self.anel.push_back(f);
-        if self.na_memoria > LIMITE {
+        if self.na_memoria > LIMITE && self.recebido_ate - self.olhado_ate > 20.0 {
             self.cegar()?;
         }
         self.avancar()

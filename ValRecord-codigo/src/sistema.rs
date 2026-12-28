@@ -436,6 +436,59 @@ pub fn espaco_livre(_: &Path) -> Option<u64> {
     Some(320_000_000_000)
 }
 
+/// Abre no navegador do usuário, e não na janela do app.
+pub fn abrir_site(url: &str) {
+    let _ = explorer().arg(url).spawn();
+}
+
+/// Pede uma página pelo próprio Windows, com o certificado e o proxy dele: (código, corpo).
+#[cfg(windows)]
+pub fn baixar_texto(servidor: &str, caminho: &str) -> anyhow::Result<(u32, Vec<u8>)> {
+    use std::ffi::c_void;
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::Networking::WinHttp::*;
+    struct Fechar(*mut c_void);
+    impl Drop for Fechar {
+        fn drop(&mut self) {
+            unsafe { WinHttpCloseHandle(self.0) };
+        }
+    }
+    let abrir = |h: *mut c_void| if h.is_null() { Err(std::io::Error::last_os_error()) } else { Ok(Fechar(h)) };
+    let deu = |ok: i32| if ok == 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) };
+    // Nos testes, um servidor neste mesmo PC faz o papel do GitHub.
+    let teste = std::env::var("VALRECORD_GITHUB").ok().and_then(|p| p.parse::<u16>().ok());
+    let (servidor, porta, seguro) = match teste {
+        Some(p) => ("127.0.0.1", p, 0),
+        None => (servidor, 443, WINHTTP_FLAG_SECURE),
+    };
+    unsafe {
+        let s = abrir(WinHttpOpen(w("ValRecord").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0))?;
+        deu(WinHttpSetTimeouts(s.0, 10_000, 10_000, 10_000, 10_000))?;
+        let c = abrir(WinHttpConnect(s.0, w(servidor).as_ptr(), porta, 0))?;
+        let r = abrir(WinHttpOpenRequest(c.0, w("GET").as_ptr(), w(caminho).as_ptr(), null(), null(), null(), seguro))?;
+        deu(WinHttpSendRequest(r.0, null(), 0, null(), 0, 0, 0))?;
+        deu(WinHttpReceiveResponse(r.0, null_mut()))?;
+        let (mut codigo, mut n) = (0u32, 4u32);
+        let qual = WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER;
+        deu(WinHttpQueryHeaders(r.0, qual, null(), (&raw mut codigo).cast(), &mut n, null_mut()))?;
+        let mut corpo = Vec::new();
+        let mut parte = [0u8; 16384];
+        loop {
+            let mut li = 0u32;
+            deu(WinHttpReadData(r.0, parte.as_mut_ptr().cast(), parte.len() as u32, &mut li))?;
+            if li == 0 {
+                return Ok((codigo, corpo));
+            }
+            corpo.extend_from_slice(&parte[..li as usize]);
+            anyhow::ensure!(corpo.len() < 1 << 20, "resposta grande demais");
+        }
+    }
+}
+#[cfg(not(windows))]
+pub fn baixar_texto(_: &str, _: &str) -> anyhow::Result<(u32, Vec<u8>)> {
+    anyhow::bail!("só no Windows")
+}
+
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn abrir_pasta(p: &Path) {
     let _ = std::fs::create_dir_all(p);

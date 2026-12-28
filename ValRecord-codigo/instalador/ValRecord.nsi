@@ -3,7 +3,7 @@
 ;   makensis -DPACOTE=<pasta> instalador\ValRecord.nsi
 ;
 ; <pasta> (caminho inteiro, ou a partir daqui) tem ValRecord.exe, ffmpeg.exe,
-; ffmpeg-LICENSE.txt e README.md.
+; ffmpeg-LICENSE.txt, ffmpeg-captura.patch, supressor-LICENSE.txt e README.md.
 ; Aqui ficam as telas, os arquivos e o registro do Windows. O que depende de conhecer o app é
 ; pedido ao próprio ValRecord.exe (src\instalar.rs).
 Unicode true
@@ -273,6 +273,8 @@ Section
   !insertmacro Soltar "$INSTDIR\ValRecord.exe"
   File "${PACOTE}\ffmpeg.exe"
   File "${PACOTE}\ffmpeg-LICENSE.txt"
+  File "${PACOTE}\ffmpeg-captura.patch"
+  File "${PACOTE}\supressor-LICENSE.txt"
   File "${PACOTE}\README.md"
   File "${PACOTE}\ValRecord.exe"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
@@ -363,6 +365,8 @@ Section Uninstall
   !insertmacro Soltar "$INSTDIR\ValRecord.exe"
   Delete "$INSTDIR\ffmpeg.exe"
   Delete "$INSTDIR\ffmpeg-LICENSE.txt"
+  Delete "$INSTDIR\ffmpeg-captura.patch"
+  Delete "$INSTDIR\supressor-LICENSE.txt"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\ValRecord.exe"
   Delete "$INSTDIR\*.novo"

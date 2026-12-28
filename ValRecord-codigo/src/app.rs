@@ -5,6 +5,9 @@ use crate::gravador::Encoder;
 use crate::melhores::{clipes, feitos, tem_rounds, Feito};
 use crate::montador::Montador;
 use crate::partida::Atual;
+use crate::enviar::{self, Lugar};
+use crate::tela::{self, Tela};
+use crate::vertical::{self, Formato};
 use crate::{ff, igualar, mp4, registro};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -61,6 +64,9 @@ pub struct Ficha {
     pub favorito: bool,
     /// Saturação já aplicada na imagem (0 = nenhuma).
     pub saturacao: f64,
+    /// Como o jogo aparece no vídeo. Nada se é 16:9 de ponta a ponta.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tela: Option<Tela>,
     /// Quando foi para a lixeira, em segundos Unix.
     pub apagado: Option<u64>,
     /// Os clipes deste vídeo de destaques já foram feitos. Se você apagar um, ele não volta.
@@ -120,7 +126,14 @@ struct Arquivo {
     lixeira: bool,
 }
 
-const PASTAS: [(&str, &str); 4] = [("Destaques", "destaque"), ("Clipes", "clipe"), ("Partidas", "partida"), ("Melhores", "melhores")];
+const PASTAS: [(&str, &str); 6] = [
+    ("Destaques", "destaque"),
+    ("Clipes", "clipe"),
+    ("Partidas", "partida"),
+    ("Melhores", "melhores"),
+    ("Verticais", "vertical"),
+    ("Para enviar", "envio"),
+];
 const DIA: u64 = 86400;
 
 /// O nível de cor da placa, lido com o jogo em foco.
@@ -264,7 +277,14 @@ impl App {
         if c.pasta != antes.pasta {
             std::fs::create_dir_all(&c.pasta).context("não consegui criar essa pasta")?;
         }
-        c.salvar()?;
+        let (velhos, novos) = ([&*antes.atalho_marcar, &*antes.atalho_gravar], [&*c.atalho_marcar, &*c.atalho_gravar]);
+        if velhos != novos {
+            crate::atalhos::trocar(velhos, novos).map_err(anyhow::Error::msg)?;
+        }
+        if let Err(e) = c.salvar() {
+            let _ = crate::atalhos::trocar(novos, velhos); // o que não foi salvo não fica valendo
+            return Err(e);
+        }
         *self.config.lock().unwrap() = c.clone();
         if (antes.cor, antes.cor_pct) != (c.cor, c.cor_pct) {
             self.cor_mudou.store(true, SeqCst);
@@ -390,8 +410,8 @@ impl App {
 
     /// Anota a cor já aplicada num arquivo que começa a ser gravado, para o caso de a
     /// gravação ser interrompida.
-    pub fn comecou_arquivo(&self, p: &Path, saturacao: f64) {
-        let _ = self.salvar_ficha(&self.id_do_caminho(p), &Ficha { saturacao, ..Default::default() });
+    pub fn comecou_arquivo(&self, p: &Path, saturacao: f64, tela: Option<Tela>) {
+        let _ = self.salvar_ficha(&self.id_do_caminho(p), &Ficha { saturacao, tela, ..Default::default() });
     }
     pub fn terminou_arquivo(&self, p: &Path) {
         let _ = std::fs::remove_file(dados().join("videos").join(format!("{}.json", self.id_do_caminho(p))));
@@ -399,7 +419,7 @@ impl App {
 
     /// Entrega o vídeo da partida. Aqui só se dá nome e ficha a um arquivo que já está
     /// completo; o que demora fica para depois.
-    pub fn publicar(self: &Arc<Self>, g: Gravacao, partida: Option<Atual>, inicio: f64, durou: f64, saturacao: f64) -> Result<()> {
+    pub fn publicar(self: &Arc<Self>, g: Gravacao, partida: Option<Atual>, inicio: f64, durou: f64, saturacao: f64, tela: Option<Tela>) -> Result<()> {
         let c = self.config();
         let (m, vistos) = (g.montador, g.vistos);
         let modo = partida.as_ref().and_then(|p| p.modo());
@@ -428,6 +448,9 @@ impl App {
             o => format!("{o} - {}-{}-{} - {quando}", resumo.kills, resumo.mortes, resumo.assists),
         };
         let mut montado = m.fim()?;
+        if partida.is_some() && !cego {
+            crate::historico::anotar(self, &resumo);
+        }
         if cego {
             // Faltam kills nele. O vídeo certo sai da partida inteira, logo em seguida.
             montado.destaque.take().map(|e| e.descartar());
@@ -444,7 +467,7 @@ impl App {
             self.salvar_ficha(&id, &ficha)?;
             Ok(destino)
         };
-        let ficha = |eventos, jogadas| Ficha { eventos: Some(eventos), jogadas, partida: partida.as_ref().map(|_| resumo.clone()), saturacao, ..Default::default() };
+        let ficha = |eventos, jogadas| Ficha { eventos: Some(eventos), jogadas, partida: partida.as_ref().map(|_| resumo.clone()), saturacao, tela, ..Default::default() };
 
         let destaque = montado.destaque.map(|e| guardar(e, "Destaques", "Destaques", ficha(no_destaque, jogadas))).transpose()?;
         let inteira = montado.inteira.map(|e| guardar(e, "Partidas", if partida.is_some() { "Partida" } else { "Gravação" }, Ficha { rounds, ..ficha(todos, vec![]) })).transpose()?;
@@ -491,6 +514,7 @@ impl App {
             let mut f = self.ficha(&id);
             if let Some(r) = &mut f.partida {
                 (r.kills, r.mortes, r.assists) = (conta(&ev, Tipo::Kill), conta(&ev, Tipo::Morte), conta(&ev, Tipo::Assist));
+                crate::historico::anotar(self, r);
                 self.salvar_ficha(&id, &f)?;
             }
             if conta(&ev, Tipo::Kill) + conta(&ev, Tipo::Marca) > 0 {
@@ -664,7 +688,7 @@ impl App {
 
     fn analisar_arquivo(&self, p: &Path, id: &str) -> Result<Vec<Evento>> {
         let mut f = self.ficha(id);
-        let achados = ff::achar_eventos(p, f.saturacao.max(1.0))?;
+        let achados = ff::achar_eventos(p, f.saturacao.max(1.0), f.tela)?.0;
         // O que você marcou à mão continua valendo.
         let mut eventos: Vec<Evento> = f.eventos.iter().flatten().filter(|e| e.tipo == Tipo::Marca).cloned().collect();
         for (n, a) in achados.iter().enumerate() {
@@ -699,7 +723,7 @@ impl App {
         for (i, (id, ini, fim, onde)) in pedacos.iter().enumerate() {
             let f = self.ficha(id);
             if i == 0 {
-                (ficha.partida, ficha.saturacao) = (f.partida.clone(), f.saturacao);
+                (ficha.partida, ficha.saturacao, ficha.tela) = (f.partida.clone(), f.saturacao, f.tela);
             } else if ficha.partida.as_ref().map(|p| &p.mapa) != f.partida.as_ref().map(|p| &p.mapa) {
                 ficha.partida = None; // montagem com partidas diferentes
             }
@@ -847,6 +871,65 @@ impl App {
         registro::anotar(&format!("clipe salvo: {:.1} s", fim - ini));
         Ok(self.id_do_caminho(&destino))
     }
+    /// Refaz um vídeo em pé, para TikTok, Shorts e Reels, e devolve o id dele.
+    pub fn vertical(&self, id: &str, formato: Formato) -> Result<String> {
+        let a = self.achar(id)?;
+        if a.tipo == "vertical" {
+            bail!("Este vídeo já é vertical.");
+        }
+        let (id, _) = self.refazer(id, &a.caminho, "Criando o vídeo vertical", ("Verticais", "Vertical"), |parte, livre| {
+            // Fora do 16:9, procura antes em que lugar da tela as kills aparecem.
+            let f = self.ficha(id);
+            let feed = f.tela.filter(|_| formato == Formato::Jogada).map(|t| {
+                let certa = ff::achar_eventos(&a.caminho, f.saturacao.max(1.0), f.tela).ok().and_then(|a| a.1);
+                tela::leituras(Some(t))[certa.unwrap_or(0)]
+            });
+            vertical::criar(&a.caminho, formato, feed, self.encoder(), parte, livre)
+        })?;
+        registro::anotar(&format!("vídeo vertical salvo: {formato:?}"));
+        Ok(id)
+    }
+    /// Faz uma cópia que cabe no Discord ou no WhatsApp e devolve o id e o tamanho dela. Se o
+    /// original já cabe, é ele mesmo.
+    pub fn enviar(&self, id: &str, lugar: Lugar) -> Result<(String, u64)> {
+        let a = self.achar(id)?;
+        if a.tipo == "envio" {
+            bail!("Este vídeo já é uma cópia para enviar. Use o original.");
+        }
+        let tem = std::fs::metadata(&a.caminho)?.len();
+        if tem <= lugar.limite() {
+            return Ok((id.to_string(), tem));
+        }
+        self.refazer(id, &a.caminho, "Criando a cópia para enviar", ("Para enviar", lugar.nome()), |parte, livre| {
+            enviar::criar(&a.caminho, lugar, self.encoder(), parte, livre)
+        })
+    }
+    /// Um vídeo novo, do mesmo tamanho e com as mesmas marcações do original. Usa a placa de
+    /// vídeo, e por isso espera a gravação acabar e desiste se outra começar.
+    fn refazer(
+        &self,
+        id: &str,
+        de: &Path,
+        tarefa: &str,
+        (pasta, nome): (&str, &str),
+        criar: impl FnOnce(&Path, &dyn Fn() -> bool) -> Result<bool>,
+    ) -> Result<(String, u64)> {
+        let livre = || self.segundos_gravando().is_none();
+        const DEPOIS: &str = "Uma partida está sendo gravada agora. Para não mexer no seu FPS, tente de novo quando ela terminar.";
+        if !livre() {
+            bail!(DEPOIS);
+        }
+        self.tarefa(tarefa, || {
+            let destino = self.destino(pasta, &format!("{nome} - {}", nome_curto(de)));
+            let parte = destino.with_extension("parte.mp4");
+            if !criar(&parte, &livre)? {
+                bail!(DEPOIS);
+            }
+            self.herdar(&destino, &[(id.to_string(), 0.0, ff::duracao(&parte)?, 0.0)], None)?;
+            mp4::renomear(&parte, &destino)?;
+            Ok((self.id_do_caminho(&destino), std::fs::metadata(&destino)?.len()))
+        })
+    }
     pub fn montagem(&self, ids: &[String]) -> Result<()> {
         let ps = ids.iter().map(|i| self.arquivo(i)).collect::<Result<Vec<_>>>()?;
         if ps.len() < 2 {
@@ -945,7 +1028,7 @@ impl App {
     pub fn recuperar(&self) {
         let c = self.config();
         let mut novos = Vec::new();
-        for dir in [c.destaques_dir(), c.partidas_dir(), c.clipes_dir(), c.melhores_dir()] {
+        for dir in [c.destaques_dir(), c.partidas_dir(), c.clipes_dir(), c.melhores_dir(), c.verticais_dir(), c.envios_dir()] {
             for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
                 let p = e.path();
                 let nome = e.file_name().to_string_lossy().into_owned();

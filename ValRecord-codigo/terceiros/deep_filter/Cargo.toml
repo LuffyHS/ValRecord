@@ -1,0 +1,46 @@
+# Só a parte do DeepFilterNet que o ValRecord usa. Veja LEIA-ME.md.
+[package]
+name = "deep_filter"
+version = "0.5.6"
+authors = ["Hendrik Schröter"]
+edition = "2021"
+license = "MIT/Apache-2.0"
+repository = "https://github.com/Rikorose/DeepFilterNet"
+
+[lib]
+name = "df"
+path = "src/lib.rs"
+
+[features]
+default = ["tract", "default-model"]
+tract = []
+default-model = []
+default-model-ll = []
+transforms = []
+dataset = []
+wav-utils = []
+capi = []
+timings = []
+
+[dependencies]
+rustfft = "6.1.0"
+realfft = "3.1.0"
+itertools = "0.10"
+num-complex = { version = "0.4", features = ["serde"] }
+log = { version = "0.4", features = ["std"] }
+anyhow = "1.0"
+ndarray = { version = "0.15", features = ["serde"] }
+rust-ini = "0.19"
+tract-core = "0.19.4"
+tract-onnx = "0.19.4"
+tract-pulse = "0.19.4"
+tract-hir = "0.19.4"
+flate2 = "1.0.24"
+tar = "0.4.38"
+
+# Avisos sobre o código original, que fica como veio.
+[lints.rust]
+unexpected_cfgs = "allow"
+deprecated = "allow"
+mismatched_lifetime_syntaxes = "allow"
+unknown_lints = "allow"

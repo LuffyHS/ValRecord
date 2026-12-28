@@ -1,5 +1,7 @@
 O ffmpeg.exe desta pasta é o FFmpeg n8.1 (https://ffmpeg.org, GPL versão 3) com o ajuste
-ffmpeg-captura.patch, que vem no pacote do código-fonte do ValRecord. Inclui x264 (GPL),
+ffmpeg-captura.patch, que está nesta mesma pasta. Código original:
+https://github.com/FFmpeg/FFmpeg/tree/n8.1
+O ajuste também está em https://github.com/vicentx5/ValRecord. Inclui x264 (GPL),
 nv-codec-headers, AMF e libvpl (MIT). Compilado com:
 
 --arch=x86_64 --target-os=mingw32 --cross-prefix=x86_64-w64-mingw32- 

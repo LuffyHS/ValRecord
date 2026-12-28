@@ -25,7 +25,8 @@ pub struct Faixa {
 #[derive(Clone, Debug)]
 pub struct Cabecalho {
     video: Faixa,
-    audio: Option<Faixa>,
+    /// A primeira toca em qualquer lugar. As outras, se houver, são para editores.
+    audios: Vec<Faixa>,
     /// SPS e PPS prontos para um decodificador (Annex B).
     parametros: Vec<u8>,
 }
@@ -48,7 +49,7 @@ struct Pedaco {
 pub struct Fragmento {
     dados: Vec<u8>,
     video: Pedaco,
-    audio: Pedaco,
+    audios: Vec<Pedaco>,
     /// Instante do primeiro quadro e do fim, em segundos.
     pub t: f64,
     pub fim: f64,
@@ -162,7 +163,7 @@ impl<R: Read> Leitor<R> {
 
 fn ler_moov(moov: &[u8]) -> Result<Cabecalho> {
     let mut video = None;
-    let mut audio = None;
+    let mut audios = Vec::new();
     let mut parametros = Vec::new();
     for (_, trak) in caixas(moov).filter(|(t, _)| *t == b"trak") {
         let tkhd = caixa(trak, &[b"tkhd"]).context("sem tkhd")?;
@@ -193,11 +194,11 @@ fn ler_moov(moov: &[u8]) -> Result<Cabecalho> {
                 parametros = ler_parametros(stsd).context("vídeo sem SPS/PPS")?;
                 video = Some(f);
             }
-            Some(b"soun") => audio = Some(f),
+            Some(b"soun") => audios.push(f),
             _ => {}
         }
     }
-    Ok(Cabecalho { video: video.context("gravação sem vídeo")?, audio, parametros })
+    Ok(Cabecalho { video: video.context("gravação sem vídeo")?, audios, parametros })
 }
 
 fn ler_parametros(stsd: &[u8]) -> Option<Vec<u8>> {
@@ -222,15 +223,15 @@ fn ler_parametros(stsd: &[u8]) -> Option<Vec<u8>> {
 fn ler_fragmento(cab: &Cabecalho, moof: &[u8], dados: Vec<u8>, cab_mdat: usize) -> Result<Option<Fragmento>> {
     // Os deslocamentos contam a partir do início do moof.
     let base = (moof.len() + 8 + cab_mdat) as i64;
-    let (mut video, mut audio) = (Pedaco::default(), Pedaco::default());
+    let (mut video, mut audios) = (Pedaco::default(), vec![Pedaco::default(); cab.audios.len()]);
     for (_, traf) in caixas(moof).filter(|(t, _)| *t == b"traf") {
         let tfhd = caixa(traf, &[b"tfhd"]).context("sem tfhd")?;
         let flags = u32be(tfhd, 0)? & 0xff_ffff;
         let id = u32be(tfhd, 4)?;
         let (faixa, saida) = if id == cab.video.id {
             (&cab.video, &mut video)
-        } else if let Some(a) = cab.audio.as_ref().filter(|a| a.id == id) {
-            (a, &mut audio)
+        } else if let Some(i) = cab.audios.iter().position(|a| a.id == id) {
+            (&cab.audios[i], &mut audios[i])
         } else {
             continue;
         };
@@ -285,7 +286,7 @@ fn ler_fragmento(cab: &Cabecalho, moof: &[u8], dados: Vec<u8>, cab_mdat: usize) 
     }
     let seg = |x: u64| x as f64 / cab.video.escala as f64;
     let (t, fim) = (seg(video.inicio), seg(video.inicio + video.amostras.iter().map(|a| a.dur as u64).sum::<u64>()));
-    Ok(Some(Fragmento { dados, video, audio, t, fim, n: 0 }))
+    Ok(Some(Fragmento { dados, video, audios, t, fim, n: 0 }))
 }
 
 impl Fragmento {
@@ -363,9 +364,9 @@ pub struct Escritor {
     reserva: u64,
     pos: u64,
     video: Tabela,
-    audio: Tabela,
-    /// Quanto somar ao tempo de entrada para chegar ao de saída.
-    ajuste: Option<(i64, i64)>,
+    audios: Vec<Tabela>,
+    /// Quanto somar ao tempo de entrada para chegar ao de saída: no vídeo e em cada som.
+    ajuste: Option<(i64, Vec<i64>)>,
 }
 
 /// Um bloco AAC-LC estéreo mudo, para as emendas.
@@ -384,7 +385,8 @@ impl Escritor {
         f.write_all(&livre)?;
         f.write_all(b"\0\0\0\x01mdat\0\0\0\0\0\0\0\x10")?;
         let pos = FTYP.len() as u64 + reserva + 16;
-        Ok(Self { f, caminho: caminho.into(), cab, reserva, pos, video: Tabela::default(), audio: Tabela::default(), ajuste: None })
+        let audios = cab.audios.iter().map(|_| Tabela::default()).collect();
+        Ok(Self { f, caminho: caminho.into(), cab, reserva, pos, video: Tabela::default(), audios, ajuste: None })
     }
 
     /// Duração já escrita, em segundos.
@@ -401,14 +403,14 @@ impl Escritor {
 
         let ev = self.cab.video.escala as i64;
         if corte || self.ajuste.is_none() {
-            let em_audio = |v: i64| match &self.cab.audio {
-                Some(a) => (v as f64 * a.escala as f64 / ev as f64).round() as i64,
-                None => 0,
-            };
             let (saida, entrada) = (self.video.fim as i64, frag.video.inicio as i64);
-            self.ajuste = Some((saida - entrada, em_audio(saida) - em_audio(entrada)));
+            let nos_sons = self.cab.audios.iter().map(|a| {
+                let em_audio = |v: i64| (v as f64 * a.escala as f64 / ev as f64).round() as i64;
+                em_audio(saida) - em_audio(entrada)
+            });
+            self.ajuste = Some((saida - entrada, nos_sons.collect()));
         }
-        let (dv, da) = self.ajuste.unwrap();
+        let (dv, ref das) = *self.ajuste.as_ref().unwrap();
 
         // A captura pode pular um trecho (jogo minimizado): o último quadro espera.
         let salto = frag.video.inicio as i64 + dv - self.video.fim as i64;
@@ -422,30 +424,32 @@ impl Escritor {
 
         // O som é realinhado à imagem a cada emenda, em blocos inteiros: o erro fica
         // abaixo de meio bloco (11 ms) e nunca se acumula.
-        let mut sobra = self.audio.fim as i64 - (frag.audio.inicio as i64 + da);
-        let mut pos = base + frag.audio.pos as u64;
-        let mut n = 0;
-        for a in &frag.audio.amostras {
-            let dur = a.dur.max(1) as i64;
-            if n == 0 && sobra * 2 > dur {
-                sobra -= dur;
-                pos += a.tam as u64;
-                continue;
-            }
-            if n == 0 && sobra * 2 < -dur {
-                let mudos = ((-sobra * 2 + dur) / (dur * 2)).min(100_000) as usize;
-                self.f.write_all(&SILENCIO.repeat(mudos))?;
-                self.audio.grupos.push((self.pos, mudos as u32));
-                self.pos += (SILENCIO.len() * mudos) as u64;
-                for _ in 0..mudos {
-                    self.audio.por(Amostra { tam: SILENCIO.len() as u32, dur: a.dur, chave: false });
+        for ((audio, som), da) in self.audios.iter_mut().zip(&frag.audios).zip(das) {
+            let mut sobra = audio.fim as i64 - (som.inicio as i64 + da);
+            let mut pos = base + som.pos as u64;
+            let mut n = 0;
+            for a in &som.amostras {
+                let dur = a.dur.max(1) as i64;
+                if n == 0 && sobra * 2 > dur {
+                    sobra -= dur;
+                    pos += a.tam as u64;
+                    continue;
                 }
+                if n == 0 && sobra * 2 < -dur {
+                    let mudos = ((-sobra * 2 + dur) / (dur * 2)).min(100_000) as usize;
+                    self.f.write_all(&SILENCIO.repeat(mudos))?;
+                    audio.grupos.push((self.pos, mudos as u32));
+                    self.pos += (SILENCIO.len() * mudos) as u64;
+                    for _ in 0..mudos {
+                        audio.por(Amostra { tam: SILENCIO.len() as u32, dur: a.dur, chave: false });
+                    }
+                }
+                audio.por(Amostra { chave: false, ..*a });
+                n += 1;
             }
-            self.audio.por(Amostra { chave: false, ..*a });
-            n += 1;
-        }
-        if n > 0 {
-            self.audio.grupos.push((pos, n));
+            if n > 0 {
+                audio.grupos.push((pos, n));
+            }
         }
         Ok(())
     }
@@ -490,20 +494,22 @@ impl Escritor {
         const ESCALA: u64 = 1000;
         let ms = |t: &Tabela, f: &Faixa| t.fim * ESCALA / f.escala as u64;
         let dv = ms(&self.video, &self.cab.video);
-        let da = self.cab.audio.as_ref().map_or(0, |a| ms(&self.audio, a));
+        let das: Vec<u64> = self.audios.iter().zip(&self.cab.audios).map(|(t, a)| ms(t, a)).collect();
         let mut b = Vec::with_capacity(self.video.tams.len() * 6 + 4096);
         montar(&mut b, b"moov", |b| {
             montar(b, b"mvhd", |b| {
-                nums(b, &[0, 0, 0, ESCALA as u32, dv.max(da) as u32, 0x1_0000]);
+                nums(b, &[0, 0, 0, ESCALA as u32, das.iter().fold(dv, |a, d| a.max(*d)) as u32, 0x1_0000]);
                 b.extend([1, 0]);
                 b.extend([0; 10]);
                 nums(b, &MATRIZ);
                 b.extend([0; 24]);
-                nums(b, &[3]);
+                nums(b, &[self.audios.len() as u32 + 2]);
             });
-            faixa(b, 1, &self.cab.video, &self.video, dv as u32, true);
-            if let Some(a) = self.cab.audio.as_ref().filter(|_| !self.audio.tams.is_empty()) {
-                faixa(b, 2, a, &self.audio, da as u32, false);
+            faixa(b, 1, &self.cab.video, &self.video, dv as u32, "ValRecord");
+            for (i, (t, a)) in self.audios.iter().zip(&self.cab.audios).enumerate().filter(|(_, (t, _))| !t.tams.is_empty()) {
+                // O nome que os editores mostram.
+                let nome = if self.audios.len() == 1 { "ValRecord" } else { ["Tudo junto", "Jogo", "Voz"].get(i).unwrap_or(&"Som") };
+                faixa(b, i as u32 + 2, a, t, das[i] as u32, nome);
             }
         });
         b
@@ -537,10 +543,14 @@ fn montar(b: &mut Vec<u8>, tipo: &[u8; 4], corpo: impl FnOnce(&mut Vec<u8>)) {
     b[i..i + 4].copy_from_slice(&n.to_be_bytes());
 }
 
-fn faixa(b: &mut Vec<u8>, id: u32, f: &Faixa, t: &Tabela, dur_ms: u32, video: bool) {
+/// O vídeo é a faixa 1, e o som principal, a 2.
+fn faixa(b: &mut Vec<u8>, id: u32, f: &Faixa, t: &Tabela, dur_ms: u32, nome: &str) {
+    let video = id == 1;
+    // Só o som principal fica ligado: há players que tocam juntos todos os que estiverem.
+    let ligada = if id <= 2 { 3 } else { 2 };
     montar(b, b"trak", |b| {
         montar(b, b"tkhd", |b| {
-            nums(b, &[3, 0, 0, id, 0, dur_ms, 0, 0]);
+            nums(b, &[ligada, 0, 0, id, 0, dur_ms, 0, 0]);
             b.extend([0, 0, 0, if video { 0 } else { 1 }]);
             b.extend(if video { [0, 0, 0, 0] } else { [1, 0, 0, 0] });
             nums(b, &MATRIZ);
@@ -556,7 +566,8 @@ fn faixa(b: &mut Vec<u8>, id: u32, f: &Faixa, t: &Tabela, dur_ms: u32, video: bo
                 nums(b, &[0, 0]);
                 b.extend(if video { b"vide" } else { b"soun" });
                 nums(b, &[0, 0, 0]);
-                b.extend(b"ValRecord\0");
+                b.extend(nome.as_bytes());
+                b.push(0);
             });
             montar(b, b"minf", |b| {
                 if video {
@@ -690,22 +701,30 @@ pub fn chaves(p: &Path) -> Option<Vec<f64>> {
 pub fn configuracao(p: &Path) -> Option<Vec<u8>> {
     let m = indice(p)?;
     let mut out = Vec::new();
+    let mut com_som = false;
     for (_, trak) in caixas(&m).filter(|(t, _)| *t == b"trak") {
         let tipo = caixa(trak, &[b"mdia", b"hdlr"])?.get(8..12)?;
         let (_, amostra) = caixas(caixa(trak, &[b"mdia", b"minf", b"stbl", b"stsd"])?.get(8..)?).next()?;
         match tipo {
             b"vide" => out.extend(caixa(amostra.get(78..)?, &[b"avcC"]).or_else(|| caixa(&amostra[78..], &[b"hvcC"]))?),
             // Canais, bits e taxa de amostragem.
-            b"soun" => out.extend(amostra.get(16..28)?),
+            // As faixas separadas não contam: sem elas o vídeo ainda pode ser emendado.
+            b"soun" if !com_som => {
+                com_som = true;
+                out.extend(amostra.get(16..28)?)
+            }
             _ => {}
         }
     }
     (!out.is_empty()).then_some(out)
 }
 
-pub fn tem_som(p: &Path) -> bool {
+pub fn sons(p: &Path) -> usize {
     let som = |t: &[u8]| caixa(t, &[b"mdia", b"hdlr"]).and_then(|h| h.get(8..12)) == Some(b"soun");
-    indice(p).is_some_and(|m| caixas(&m).any(|(t, b)| t == b"trak" && som(b)))
+    indice(p).map_or(0, |m| caixas(&m).filter(|(t, b)| *t == b"trak" && som(b)).count())
+}
+pub fn tem_som(p: &Path) -> bool {
+    sons(p) > 0
 }
 
 /// Um arquivo que ficou aberto numa queda: corta o que passou do último índice.
@@ -770,15 +789,14 @@ pub mod testes {
         (c, v)
     }
     fn conferir(p: &Path) -> (f64, usize, String) {
-        let q = |a: &[&str]| {
-            let o = Command::new("ffprobe").args(["-v", "error"]).args(a).arg(p).output().unwrap();
-            assert!(o.stderr.is_empty(), "{}", String::from_utf8_lossy(&o.stderr));
-            String::from_utf8(o.stdout).unwrap().trim().to_string()
-        };
-        let d = q(&["-show_entries", "format=duration", "-of", "csv=p=0"]).parse().unwrap();
-        let n = q(&["-select_streams", "v", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0"]);
-        let o = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(p).args(["-f", "null", "-"]).output().unwrap();
-        (d, n.trim_matches(',').parse().unwrap(), String::from_utf8_lossy(&o.stderr).into_owned())
+        // A duração que o ffmpeg vê, e um quadro por linha.
+        let o = Command::new("ffmpeg").args(["-hide_banner", "-i"]).arg(p).output().unwrap();
+        let t = String::from_utf8_lossy(&o.stderr).into_owned();
+        let d = t.split_once("Duration: ").unwrap().1.split_once(',').unwrap().0;
+        let d = d.split(':').fold(0.0, |s, x| s * 60.0 + x.parse::<f64>().unwrap());
+        let o = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(p).args(["-map", "0:v", "-f", "framemd5", "-", "-map", "0:a", "-f", "null", "-"]).output().unwrap();
+        let n = String::from_utf8(o.stdout).unwrap().lines().filter(|l| !l.starts_with('#') && !l.is_empty()).count();
+        (d, n, String::from_utf8_lossy(&o.stderr).into_owned())
     }
 
     #[test]
@@ -805,14 +823,70 @@ pub mod testes {
         e.indexar().unwrap();
         assert!((e.duracao() - 7.0).abs() < 1e-6);
         // O som acompanha a imagem com menos de um quadro de diferença.
-        let som = e.audio.fim as f64 / 48000.0;
+        let som = e.audios[0].fim as f64 / 48000.0;
         assert!((som - 7.0).abs() < 0.03, "som com {som}");
-        assert!(e.audio.durs[0].0 > 320 && e.audio.durs.len() <= 2, "blocos de som desiguais: {:?}", e.audio.durs);
+        assert!(e.audios[0].durs[0].0 > 320 && e.audios[0].durs.len() <= 2, "blocos de som desiguais: {:?}", e.audios[0].durs);
         let (d, n, erros) = conferir(&p);
         assert!((d - 7.0).abs() < 0.03 && n == 420 && erros.is_empty(), "{d} {n} {erros}");
         assert_eq!(chaves(&p).unwrap(), [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
         assert!((duracao(&p).unwrap() - 7.0).abs() < 0.03);
         std::fs::remove_file(p).unwrap();
+    }
+
+    /// O som principal, um grave só do jogo e um agudo só da voz: os três continuam lá, cada um
+    /// no seu lugar, depois de gravar com cortes, recortar e emendar.
+    #[test]
+    fn faixas_separadas_seguem_juntas() {
+        let o = Command::new("ffmpeg")
+            .args(["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=60"])
+            .args(["440", "220", "880"].iter().flat_map(|f| ["-f".into(), "lavfi".into(), "-i".into(), format!("sine={f}:r=48000")]))
+            .args(["-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:a", "-t", "8", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"])
+            .args(["-bf", "0", "-g", "60", "-sc_threshold", "0", "-c:a", "aac", "-f", "mp4", "-movflags", "+empty_moov+default_base_moof+frag_keyframe+skip_trailer", "-"])
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        let (c, v) = tudo(&o.stdout);
+        assert_eq!(c.audios.len(), 3);
+        let pasta = std::env::temp_dir();
+        let (p, corte, junto) = (pasta.join("valrecord-teste-faixas.mp4"), pasta.join("valrecord-teste-faixas-c.mp4"), pasta.join("valrecord-teste-faixas-j.mp4"));
+        let mut e = Escritor::novo(&p, c, 1 << 20).unwrap();
+        for (i, pula) in [(0, true), (1, false), (4, true), (5, false), (6, false)] {
+            e.por(&v[i], pula).unwrap();
+        }
+        e.indexar().unwrap();
+        // O último pedaço já chega do ffmpeg com o som um pouco à frente ou atrás da imagem.
+        // Descontado isso, sobra menos do que um bloco de som (21 ms).
+        for (a, s) in e.audios.iter().zip(&v[6].audios) {
+            let sobra = (s.inicio + s.amostras.iter().map(|x| x.dur as u64).sum::<u64>()) as f64 / 48000.0 - v[6].fim;
+            println!("som até {:.4}, sobra do ffmpeg {sobra:.4}", a.fim as f64 / 48000.0);
+            assert!((a.fim as f64 / 48000.0 - 5.0 - sobra).abs() < 0.0215 && sobra.abs() < 0.05, "som com {}, sobra {sobra}", a.fim);
+        }
+        drop(e);
+        // Começando em cima de um quadro-chave, é nele que o corte começa, e não no anterior.
+        let k = chaves(&p).unwrap()[1];
+        assert_eq!(crate::ff::cortar(&p, k, k + 3.0, &corte).unwrap(), k);
+        crate::ff::montar(&[p.clone(), corte.clone()], &junto, false).unwrap();
+        for (q, d) in [(&p, 5.0), (&corte, 3.0), (&junto, 8.0)] {
+            assert_eq!(sons(q), 3, "{}", q.display());
+            let dura = duracao(q).unwrap();
+            assert!((dura - d).abs() < 0.1, "{} com {dura}", q.display());
+            for (i, hz) in [440.0, 220.0, 880.0].into_iter().enumerate() {
+                let o = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(q).args(["-map", &format!("0:a:{i}"), "-ac", "1", "-f", "f32le", "-"]).output().unwrap();
+                assert!(o.status.success() && o.stderr.is_empty(), "{}", String::from_utf8_lossy(&o.stderr));
+                let s: Vec<f32> = o.stdout.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+                assert!((s.len() as f64 / 48000.0 - d).abs() < 0.1, "faixa {i} com {}", s.len());
+                let subidas = s.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count() as f64 / (s.len() as f64 / 48000.0);
+                assert!((subidas - hz).abs() < hz * 0.03, "faixa {i}: {subidas} Hz");
+            }
+        }
+        // Um vídeo sem as faixas separadas ainda pode ser emendado a um com elas.
+        let so_um = pasta.join("valrecord-teste-faixas-1.mp4");
+        assert!(Command::new("ffmpeg").args(["-v", "error", "-y", "-i"]).arg(&p).args(["-map", "0:v", "-map", "0:a:0", "-c", "copy"]).arg(&so_um).status().unwrap().success());
+        crate::ff::montar(&[p.clone(), so_um.clone()], &junto, false).unwrap();
+        assert_eq!(sons(&junto), 1);
+        for q in [p, corte, junto, so_um] {
+            let _ = std::fs::remove_file(q);
+        }
     }
 
     #[test]

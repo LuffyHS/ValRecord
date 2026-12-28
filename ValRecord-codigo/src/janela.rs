@@ -48,6 +48,23 @@ pub fn processo(h: isize) -> Option<u32> {
     (h != 0 && id != 0).then_some(id)
 }
 
+/// O tamanho de dentro da janela em pontos de verdade, sem o zoom que o Windows aplica.
+#[cfg(windows)]
+pub fn tamanho(h: isize) -> Option<(u32, u32)> {
+    use windows_sys::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+    unsafe {
+        let antes = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let mut r = std::mem::zeroed();
+        let ok = windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(h as _, &mut r);
+        SetThreadDpiAwarenessContext(antes);
+        (ok != 0 && r.right > 0 && r.bottom > 0).then_some((r.right as u32, r.bottom as u32))
+    }
+}
+#[cfg(not(windows))]
+pub fn tamanho(_: isize) -> Option<(u32, u32)> {
+    None
+}
+
 /// A janela ainda existe? E está na tela, sem ter sido minimizada? (0 só nos testes.)
 #[cfg(windows)]
 pub fn existe(h: isize) -> bool {

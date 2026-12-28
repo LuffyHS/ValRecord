@@ -1,7 +1,8 @@
 //! O que passa pelo ffmpeg fora da gravação: análise de vídeos prontos, corte,
 //! montagem e miniatura. Nada aqui recodifica o vídeo (isso é com o `igualar`).
-use crate::detector::{self, Contador, Quadro, Tipo};
+use crate::detector::Tipo;
 use crate::mp4;
+use crate::tela::{self, Tela, Vigia};
 use anyhow::{bail, Context, Result};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -68,11 +69,11 @@ pub struct Achado {
 }
 
 /// Procura kills, mortes e assistências num vídeo pronto. Se ele tem um quadro-chave
-/// por segundo, basta ler esses; senão, é preciso decodificar tudo.
-pub fn achar_eventos(v: &Path, saturacao: f64) -> Result<Vec<Achado>> {
-    use detector::{BYTES, H, W, X, Y};
+/// por segundo, basta ler esses; senão, é preciso decodificar tudo. Diz também em qual das
+/// `tela::leituras` o feed estava.
+pub fn achar_eventos(v: &Path, saturacao: f64, tela: Option<Tela>) -> Result<(Vec<Achado>, Option<usize>)> {
     let chaves = mp4::chaves(v).filter(|c| c.len() > 1 && c.windows(2).all(|w| w[1] - w[0] < 1.6));
-    let filtro = |antes: &str| format!("{antes}scale=1920:1080,crop={W}:{H}:{X}:{Y}");
+    let filtro = |antes: &str| tela::filtro(antes, tela);
     let mut c = comando("ffmpeg", true);
     c.args(["-v", "error"]);
     if chaves.is_some() {
@@ -91,23 +92,19 @@ pub fn achar_eventos(v: &Path, saturacao: f64) -> Result<Vec<Achado>> {
         .spawn()
         .context("não consegui executar o ffmpeg")?;
     let mut saida = p.stdout.take().unwrap();
-    let mut quadro = vec![0u8; BYTES];
-    let mut contador = Contador::default();
+    let mut vigia = Vigia::novo(tela);
+    let mut quadro = vec![0u8; vigia.bytes()];
     let mut out = Vec::new();
     let mut n = 0;
     while saida.read_exact(&mut quadro).is_ok() {
         let t = chaves.as_ref().map_or(n as f64 / 2.0, |c| c[n.min(c.len() - 1)]);
-        detector::dessaturar(&mut quadro, saturacao);
-        let q = Quadro::novo(&quadro);
-        for l in contador.quadro(t, &detector::linhas(q)) {
-            out.push(Achado { t, tipo: l.tipo, bmp: detector::recorte(q, &l) });
-        }
+        out.extend(vigia.quadro(t, &mut quadro, saturacao).into_iter().map(|(tipo, bmp)| Achado { t, tipo, bmp }));
         n += 1;
     }
     if !p.wait()?.success() || n == 0 {
         bail!("não consegui ler o vídeo {}", v.display());
     }
-    Ok(out)
+    Ok((out, vigia.certa()))
 }
 
 /// Corta sem recodificar: instantâneo e sem perda. Começa no quadro-chave anterior
@@ -116,18 +113,22 @@ pub fn cortar(v: &Path, ini: f64, fim: f64, destino: &Path) -> Result<f64> {
     if !(ini >= 0.0 && fim - ini >= 0.5) {
         bail!("trecho inválido");
     }
-    // A folga evita que um arredondamento volte um quadro-chave inteiro.
-    let ini = ini + 0.005;
+    let chaves = mp4::chaves(v).unwrap_or_default();
+    let antes = chaves.iter().rposition(|c| *c <= ini + 0.005);
+    // Pedindo um instante até 0,13 s depois de um quadro-chave, o ffmpeg volta ao anterior.
+    let ss = antes.map_or(ini, |i| {
+        let folga = chaves.get(i + 1).map_or(0.15, |c| ((c - chaves[i]) / 2.0).min(0.15));
+        ini.max(chaves[i] + folga)
+    });
     rodar(
         comando("ffmpeg", true)
-            .args(["-v", "error", "-y", "-ss", &format!("{ini:.3}"), "-i"])
+            .args(["-v", "error", "-y", "-ss", &format!("{ss:.3}"), "-i"])
             .arg(v)
-            .args(["-t", &format!("{:.3}", fim - ini), "-map", "0:v:0", "-map", "0:a:0?"])
+            .args(["-t", &format!("{:.3}", fim - ss), "-map", "0:v:0", "-map", "0:a?"])
             .args(["-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart"])
             .arg(destino),
     )?;
-    let chaves = mp4::chaves(v).unwrap_or_default();
-    Ok(chaves.into_iter().rfind(|c| *c <= ini).unwrap_or(ini))
+    Ok(antes.map_or(ini, |i| chaves[i]))
 }
 
 /// Junta vídeos já gravados num só, também sem recodificar. `enviar`: o índice vai para o
@@ -144,11 +145,14 @@ pub fn montar(partes: &[PathBuf], destino: &Path, enviar: bool) -> Result<()> {
         .map(|c| format!("file '{}'\n", c.to_string_lossy().replace('\\', "/").replace('\'', "'\\''")))
         .collect();
     std::fs::write(&lista, txt)?;
+    // As faixas separadas só ficam se todos os vídeos as têm.
+    let quantos = mp4::sons(&partes[0]);
+    let som = if partes.iter().all(|p| mp4::sons(p) == quantos) { "0:a?" } else { "0:a:0?" };
     rodar(
         comando("ffmpeg", true)
             .args(["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i"])
             .arg(&lista)
-            .args(["-map", "0:v:0", "-map", "0:a:0?", "-c", "copy"])
+            .args(["-map", "0:v:0", "-map", som, "-c", "copy"])
             .args(if enviar { &["-movflags", "+faststart"][..] } else { &[] })
             .arg(destino),
     )

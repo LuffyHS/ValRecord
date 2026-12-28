@@ -251,6 +251,12 @@ video{width:100%;flex:1;min-height:0;background:#000;border-radius:9px;display:b
 .aj aside button:hover{background:var(--cartao);color:var(--txt)}
 .aj form{padding:22px 34px 60px}
 .aj section{max-width:760px;margin-bottom:34px;scroll-margin-top:22px}
+.nu{height:100vh;overflow:auto;padding:22px 34px 60px}
+.nu>*{max-width:860px}
+.nu header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.nu h2{font-size:18px;font-weight:600;margin-right:auto}
+.nu h3{font-size:16px;font-weight:600;margin:28px 0 8px}
+.nu table{table-layout:fixed}.nu th:first-child{width:24%}.nu td{padding:9px 0}.nu tr.tot td{font-weight:600}
 .aj h3{font-size:16px;font-weight:600;margin-bottom:10px}
 .op{background:var(--cartao);padding:13px 16px;display:flex;align-items:center;gap:20px;border-bottom:1px solid var(--vao);min-height:62px}
 .gr{border-radius:9px;overflow:hidden}.op:last-child{border-bottom:0}
@@ -259,6 +265,8 @@ video{width:100%;flex:1;min-height:0;background:#000;border-radius:9px;display:b
 .op input[type=number]{width:86px;text-align:right}
 .op input[type=range]{width:180px;accent-color:var(--marca);padding:0}
 .op output{min-width:52px;text-align:right}
+.op select{max-width:300px}
+.op meter{width:180px;height:12px}
 .op.am{display:block}
 .am img{display:block;width:100%;max-width:640px;border-radius:7px;margin-bottom:9px}
 .tg{appearance:none;flex:none;width:42px;height:24px;border-radius:12px;background:var(--trilha);border:0;padding:0;position:relative;cursor:pointer}
@@ -296,6 +304,17 @@ dialog{margin:auto;background:var(--pop);color:var(--txt);border:0;border-radius
 dialog::backdrop{background:#000b}
 dialog p{margin-bottom:18px;overflow-wrap:anywhere}
 dialog div{display:flex;gap:8px;justify-content:end}
+.opc{max-width:470px}
+.opc h2{font-size:17px;margin-bottom:6px}
+.opc .fmt{justify-content:stretch;margin-bottom:18px}
+.opc .fmt button{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 12px;border:1px solid var(--borda);border-radius:10px;background:var(--cartao);color:var(--txt);cursor:pointer;font:inherit}
+.opc .fmt button:hover,.opc .fmt button:focus-visible{border-color:var(--marca)}
+.opc .fmt i{width:63px;height:112px;border-radius:6px;background:var(--trilha);position:relative;overflow:hidden}
+.opc .fmt i::before,.opc .fmt i::after{content:"";position:absolute;left:0;right:0;background:var(--marca)}
+.opc .fmt [value=jogada] i::before{top:7%;height:15%;opacity:.55}
+.opc .fmt [value=jogada] i::after{top:23%;height:63%}
+.opc .fmt [value=inteira] i::after{top:34%;height:32%}
+.opc .fmt small{color:var(--suave);font-size:13px;line-height:1.35}
 @media(max-width:1120px){.bib{grid-template-columns:minmax(0,1fr) 268px}.ver.com{grid-template-columns:minmax(0,1fr) 290px}}
 @media(max-width:880px){.bib{grid-template-columns:minmax(0,1fr)}.painel{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -305,6 +324,8 @@ dialog div{display:flex;gap:8px;justify-content:end}
 <nav id="nav"></nav>
 <main id="tela"></main>
 <div id="avisos" role="status"></div>
+<dialog id="den" class="opc"><h2>Enviar para</h2><p>Faz uma cópia menor, que cabe no limite do aplicativo. O original não muda.</p><div class="fmt"><button value="discord"><b>Discord</b><small>Até 20 MB, o limite de quem não tem Nitro.</small></button><button value="whatsapp"><b>WhatsApp</b><small>Até 64 MB, em 720p.</small></button></div><div><button class="b" value="">Cancelar</button></div></dialog>
+<dialog id="dvt" class="opc"><h2>Vídeo vertical</h2><p></p><div class="fmt"><button value="jogada"><i></i><b>Jogada em destaque</b><small>A mira bem grande e as suas kills em cima. Os lados da tela ficam de fora.</small></button><button value="inteira"><i></i><b>Tela inteira</b><small>Mostra tudo, em tamanho menor, com fundo desfocado.</small></button></div><div><button class="b" value="">Cancelar</button></div></dialog>
 <dialog id="dlg"><p></p><div><button class="b" value="n">Cancelar</button><button class="b p" value="s"></button></div></dialog>
 <script>
 'use strict';
@@ -315,6 +336,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const ico=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I={
   filme:ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18M3 8.5h5M3 15.5h5M16 8.5h5M16 15.5h5"/>'),
+  pe:ico('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.500h2"/>'),
+  barras:ico('<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>'),
+  envia:ico('<path d="M20.500 3.500 3.500 10.500l6.500 3 3 6.500zM20.500 3.500 10 13.500"/>'),
   corte:ico('<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.7 8.4 20 17M8.7 15.6 20 7"/>'),
   estrela:ico('<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>'),
   lixo:ico('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/>'),
@@ -371,15 +395,16 @@ function avisos(){
   if(a.tarefa)l.push(`<div class="av"><span>${esc(a.tarefa)}…</span></div>`);
   if(a.info)l.push(`<div class="av"><span>${esc(a.info)}</span><button data-x="s">Fechar</button></div>`);
   if(a.erro)l.push(`<div class="av e" role="alert"><span>${esc(a.erro)}</span><button data-x="s">Fechar</button></div>`);
+  if(est.nova)l.push(`<div class="av"><span>Saiu o ValRecord ${esc(est.nova)}. Você usa o ${esc(est.versao)}.</span><button data-x="v">Ver no site</button><button data-x="d">Fechar</button></div>`);
   if(recado)l.push(`<div class="av ${recado.e?'e':''}"><span>${esc(recado.t)}</span>${recado.f?`<button data-x="f">${esc(recado.b)}</button>`:''}${recado.f2?`<button data-x="g">${esc(recado.b2)}</button>`:''}<button data-x="l">Fechar</button></div>`);
   const h=l.join(''),d=$('#avisos');
   if(d.dataset.h==h)return;
   d.dataset.h=h;d.innerHTML=h;
-  $$('[data-x]',d).forEach(b=>b.onclick=()=>{const x=b.dataset.x,f={f:recado?.f,g:recado?.f2}[x];if(x=='s')faz(b,()=>api('dispensar',{}).then(ciclo));else{avisa();if(f)faz(null,f)}});
+  $$('[data-x]',d).forEach(b=>b.onclick=()=>{const x=b.dataset.x,f={f:recado?.f,g:recado?.f2}[x];if(x=='s')faz(b,()=>api('dispensar',{}).then(ciclo));else if(x=='v'||x=='d')faz(b,()=>api('novidade',{abrir:x=='v'}).then(ciclo));else{avisa();if(f)faz(null,f)}});
 }
 
 // ---------- trilho ----------
-const ABAS=[['gravacoes','Gravações',I.filme],['clipes','Clipes',I.corte],['favoritos','Favoritos',I.estrela],['lixeira','Lixeira',I.lixo]];
+const ABAS=[['gravacoes','Gravações',I.filme],['clipes','Clipes',I.corte],['favoritos','Favoritos',I.estrela],['numeros','Estatísticas',I.barras],['lixeira','Lixeira',I.lixo]];
 function trilho(){
   const on=est.gravando!=null,cur=k=>aba==k&&!aberto?'aria-current="page"':'';
   const h=ABAS.map(([k,n,i])=>`<button data-aba="${k}" data-dica="${n}" aria-label="${n}" ${cur(k)}>${i}</button>`).join('')+'<hr><i></i>'+
@@ -402,12 +427,14 @@ async function encerrar(){
 }
 
 // ---------- biblioteca ----------
-const TIPOS={destaque:'Destaques',melhores:'Melhores da semana',partida:'Partidas inteiras',externo:'Outras pastas',clipe:'Clipes'};
+const TIPOS={destaque:'Destaques',melhores:'Melhores da semana',partida:'Partidas inteiras',externo:'Outras pastas',clipe:'Clipes',vertical:'Verticais',envio:'Para enviar'};
+// Feitos a partir de um pedaço de outro vídeo: moram na aba Clipes.
+const pedaco=v=>/clipe|vertical|envio/.test(v.tipo);
 // O placar e a data ficam só no nome do arquivo: no cartão, a data já aparece embaixo.
-const titulo=v=>{const p=v.partida;if(v.tipo=='melhores')return v.nome.replace(/ - (\d+)-(\d+) a (\d+)-(\d+)-\d+$/,', $1/$2 a $3/$4');return p?.mapa&&v.tipo!='clipe'?[v.tipo=='partida'?'Partida':'Destaques',p.agente,p.mapa,`${p.kills}/${p.mortes}/${p.assists}`,p.modo].filter(Boolean).join(' - '):v.nome.replace(/( - \d+-\d+-\d+)? - \d{4}-\d\d-\d\d \d\dh\d\d( \d+)?$/,'')};
+const titulo=v=>{const p=v.partida;if(v.tipo=='melhores')return v.nome.replace(/ - (\d+)-(\d+) a (\d+)-(\d+)-\d+$/,', $1/$2 a $3/$4');return p?.mapa&&!pedaco(v)?[v.tipo=='partida'?'Partida':'Destaques',p.agente,p.mapa,`${p.kills}/${p.mortes}/${p.assists}`,p.modo].filter(Boolean).join(' - '):v.nome.replace(/( - \d+-\d+-\d+)? - \d{4}-\d\d-\d\d \d\dh\d\d( \d+)?$/,'')};
 const data=(s,o)=>new Date(s*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',...o});
 const hora=s=>new Date(s*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-const daAba=v=>aba=='lixeira'?v.lixeira:!v.lixeira&&(aba=='favoritos'?v.favorito:aba=='clipes'?v.tipo=='clipe':v.tipo!='clipe');
+const daAba=v=>aba=='lixeira'?v.lixeira:!v.lixeira&&(aba=='favoritos'?v.favorito:aba=='clipes'?pedaco(v):!pedaco(v));
 const semAcento=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Kills suas no mesmo round: 3K, 4K e Ace.
 const rot=k=>k>4?'Ace':k+'K',feitos=v=>(v.feitos||[]).filter(f=>f.kills>2),procurado=v=>feitos(v).find(f=>selo.has(rot(f.kills)));
@@ -445,6 +472,7 @@ const prazo=v=>{const d=cfg?.lixeira_dias;if(!d||!v.apagado)return'Na lixeira, s
 
 function tela(){
   if(aba=='ajustes')return ajustes();
+  if(aba=='numeros')return numeros();
   if(aberto)return player();
   document.onkeydown=e=>{if(e.key=='/'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();$('#bs')?.focus()}if(e.key=='Escape'&&sel.length){sel=[];lst()}};
   $('#tela').innerHTML=`<div class="bib"><div class="col"><div class="topo" id="topo"></div><div class="lista rola" id="lst"></div><div id="pags"></div></div><aside class="painel rola" id="painel"></aside></div>`;
@@ -517,7 +545,7 @@ function painel(){
     ${lim&&pct>=99&&cfg.limpeza!='tudo'?'<p class="dica" style="margin-top:8px">O limite foi atingido, e destaques não são apagados sozinhos. Apague alguns ou aumente o limite em Ajustes.</p>':''}</section>
     <section class="agora ${on?'on':est.jogo_aberto?'ok':''}"><strong><span>${on?'Gravando <span class="num" id="cr"></span>':est.jogo_aberto?'Pronto para a partida':'Esperando o Valorant'}</span></strong>
     ${on?`<p>${a.mapa?`${esc([a.agente,a.mapa].filter(Boolean).join(' em '))}, round ${a.round}. `:''}${qtd(a.kills||0,'kill','kills')} até agora${est.marcas?` e ${qtd(est.marcas,'marca','marcas')}`:''}.</p><div class="bs"><button class="b" id="mk">Marcar momento</button><button class="b x" id="pr">Parar</button></div>`:
-      `<p>${est.encoder=='nenhum'?'Nenhum encoder de vídeo da placa funcionou. Atualize o driver.':!cfg.gravar_sozinho?'A gravação automática está desligada. Use Alt+F7 para gravar.':'Grava sozinho quando a partida começa. O vídeo com as kills fica pronto quando ela termina.'}</p>`}</section>
+      `<p>${est.encoder=='nenhum'?'Nenhum encoder de vídeo da placa funcionou. Atualize o driver.':!cfg.gravar_sozinho?'A gravação automática está desligada. Use '+esc(cfg.atalho_gravar)+' para gravar.':'Grava sozinho quando a partida começa. O vídeo com as kills fica pronto quando ela termina.'}</p>`}</section>
     ${ultimas.length?`<section><h3>Últimas partidas</h3><table class="num"><tr><th>Partida</th><th>K/D/A</th><th title="Média medida pelo próprio Valorant">FPS médio</th></tr>${ultimas.map(v=>`<tr><td>${esc([v.partida.agente,v.partida.mapa].filter(Boolean).join(', '))}</td><td>${v.partida.kills}/${v.partida.mortes}/${v.partida.assists}</td><td>${Math.round(v.partida.fps)}</td></tr>`).join('')}</table></section>`:''}`;
   if(p.dataset.h!=h){p.dataset.h=h;p.innerHTML=h;if($('#mk'))$('#mk').onclick=e=>faz(e.target,async()=>{await api('marcar',{});avisa('Momento marcado.');ciclo()});if($('#pr'))$('#pr').onclick=e=>gravar(e.target)}
   if($('#cr'))$('#cr').textContent=hms(est.gravando,0);
@@ -543,14 +571,14 @@ function player(){
     <div class="caixa"><div class="marcos" id="marcos"></div><div id="lt" role="slider" tabindex="0" aria-label="Posição no vídeo"></div>
       <div class="ctl" id="rc" hidden><button class="b" id="mi" title="Tecla I">Início aqui</button><button class="b" id="mf" title="Tecla O">Fim aqui</button><button class="b" id="pv">${I.tocar}<span class="r1">Tocar trecho</span></button><span class="num dica" id="tr"></span><span class="esp"></span><input id="nm" placeholder="Nome do clipe" aria-label="Nome do clipe" maxlength="100"><button class="b" id="cc">Cancelar</button></div>
       <div class="ctl"><button class="b q n" id="pl" title="Tocar ou pausar (Espaço)" aria-label="Tocar ou pausar">${I.pausa}</button><button class="b q n" id="ka" title="Jogada anterior (←)" aria-label="Jogada anterior">${I.ant}</button><button class="b q n" id="kp" title="Próxima jogada (→)" aria-label="Próxima jogada">${I.prox}</button><button class="b q n" id="mu" title="Som (M)" aria-label="Ligar ou desligar o som">${I.som}</button><input type="range" id="vl" min="0" max="1" step=".02" aria-label="Volume"><span class="num" id="hr"></span><span class="esp"></span>
-        <span class="rit"><button id="rm" aria-label="Mais devagar" title="Mais devagar">${I.menos}</button><b class="num" id="rt">1x</b><button id="rp" aria-label="Mais rápido" title="Mais rápido">${I.mais}</button></span>${v.lixeira?'':`<button class="b" id="ac"></button>`}${v.eventos&&!montado&&v.tipo!='clipe'&&!v.lixeira?`<button class="b" id="ds" title="Um vídeo só com as suas kills">${I.filme}<span class="r1">Criar destaques</span></button>`:''}<button class="b" id="ld" aria-pressed="${lado}" title="Lista de momentos, com o round de cada um">${I.lista}<span class="r1">Lista</span></button><button class="b q n" id="tc" title="Tela cheia (F)" aria-label="Tela cheia">${I.cheia}</button></div>
+        <span class="rit"><button id="rm" aria-label="Mais devagar" title="Mais devagar">${I.menos}</button><b class="num" id="rt">1x</b><button id="rp" aria-label="Mais rápido" title="Mais rápido">${I.mais}</button></span>${v.lixeira?'':`<button class="b" id="ac"></button>`}${v.lixeira||/partida|envio/.test(v.tipo)?'':`<button class="b" id="en" title="Fazer uma cópia que cabe no Discord ou no WhatsApp">${I.envia}<span class="r1">Enviar</span></button>`}${v.lixeira||/partida|vertical|envio/.test(v.tipo)?'':`<button class="b" id="vt" title="Refazer em pé, para TikTok, YouTube Shorts e Instagram Reels">${I.pe}<span class="r1">Vertical</span></button>`}${v.eventos&&!montado&&!pedaco(v)&&!v.lixeira?`<button class="b" id="ds" title="Um vídeo só com as suas kills">${I.filme}<span class="r1">Criar destaques</span></button>`:''}<button class="b" id="ld" aria-pressed="${lado}" title="Lista de momentos, com o round de cada um">${I.lista}<span class="r1">Lista</span></button><button class="b q n" id="tc" title="Tela cheia (F)" aria-label="Tela cheia">${I.cheia}</button></div>
       <div class="cartaz" id="cartaz" hidden></div></div></div></div>
     <aside class="lado">${v.eventos?`<div class="placar num"><div><b>${conta(v,'kill')}</b> <span>${conta(v,'kill')==1?'kill':'kills'}</span></div><div><b>${conta(v,'morte')}</b> <span>${conta(v,'morte')==1?'morte':'mortes'}</span></div>${P?.venceu==null?'':`<div style="margin-left:auto" class="${P.venceu?'vit':'der'}">${P.venceu?'Vitória':'Derrota'}</div>`}</div>
       ${P?`<div class="dica" style="padding-bottom:12px">Na partida toda: ${P.kills}/${P.mortes}/${P.assists}${P.rounds?`, ${P.rounds} rounds`:''}${P.fps?`, ${Math.round(P.fps)} FPS de média`:''}</div>`:''}
       ${tipos.length>1?`<div class="fil">${tipos.map(k=>`<button data-f="${k}" class="${k}" aria-pressed="${filtro[k]}">${PLUR[k]}</button>`).join('')}</div>`:''}
-      ${montado||v.tipo=='clipe'?'':`<label class="lin" style="padding-bottom:12px"><input type="checkbox" class="tg" id="md" ${soJogadas?'checked':''}>Tocar só as jogadas</label>`}
+      ${montado||pedaco(v)?'':`<label class="lin" style="padding-bottom:12px"><input type="checkbox" class="tg" id="md" ${soJogadas?'checked':''}>Tocar só as jogadas</label>`}
       <div class="ev rola" id="ls"></div>
-      ${v.lixeira?'':`<div class="pe">${v.tipo=='clipe'?'':'<button class="b" id="to">Salvar um clipe por jogada</button>'}${/destaque|melhores/.test(v.tipo)?'':'<button class="b" id="an">Procurar kills de novo</button>'}</div>`}`
+      ${v.lixeira?'':`<div class="pe">${pedaco(v)?'':'<button class="b" id="to">Salvar um clipe por jogada</button>'}${/destaque|melhores|vertical|envio/.test(v.tipo)?'':'<button class="b" id="an">Procurar kills de novo</button>'}</div>`}`
     :'<div class="vazio" style="margin-top:8vh"><b>Sem momentos ainda</b>Procure suas kills para ver a lista aqui.</div>'}</aside></div>`;
   const vd=$('video'),lt=$('#lt'),palco=$('.palco'),marcos=$('#marcos'),pl=$('#pl'),mu=$('#mu'),hr=$('#hr'),pc=x=>(x-va)/(vb-va)*100+'%',vis=x=>x>=va&&x<=vb;
   // A jogada inteira de onde o momento faz parte, ou uma janela em volta dele.
@@ -621,6 +649,25 @@ function player(){
     $('#nm').value='';recorta(false);await ciclo();
     avisa('Clipe salvo.',{b:'Ver nos clipes',f:()=>ir('clipes'),b2:'Abrir a pasta',f2:()=>api('pasta',{id:r.id})});
   });
+  const escolhe=d=>new Promise(ok=>{vd.pause();d.showModal();$$('button',d).forEach(b=>b.onclick=()=>{ok(b.value);d.close()});d.onclose=()=>ok('')});
+  const envia=async()=>{
+    const lugar=await escolhe($('#den'));
+    if(lugar)await faz($('#en'),async()=>{
+      const r=await api('enviar',{id:v.id,lugar});await ciclo();
+      const pasta={b:'Abrir a pasta',f:()=>api('pasta',{id:r.id})};
+      if(r.id==v.id)avisa(`Este vídeo tem ${gb(r.bytes)} e já cabe. Pode enviar o original.`,pasta);
+      else avisa(`Cópia pronta: ${gb(r.bytes)}. Arraste o arquivo da pasta para a conversa.`,{...pasta,b2:'Ver o vídeo',f2:()=>{ir('clipes');abre(r.id)}});
+    });
+  };
+  const emPe=async()=>{
+    const d=$('#dvt');
+    $('p',d).textContent='Para TikTok, YouTube Shorts e Instagram Reels, em 1080x1920. O original não muda.'+(D>180?' Atenção: este vídeo passa de 3 minutos, o máximo do Shorts.':'');
+    const formato=await escolhe(d);
+    if(formato)await faz($('#vt'),async()=>{
+      const r=await api('vertical',{id:v.id,formato});await ciclo();
+      avisa('Vídeo vertical pronto.',{b:'Ver o vídeo',f:()=>{ir('clipes');abre(r.id)},b2:'Abrir a pasta',f2:()=>api('pasta',{id:r.id})});
+    });
+  };
   const recorta=sim=>{
     corte=sim;parar=null;
     if(sim){const c=vd.currentTime,g=gs.find(g=>{const[a,b]=trecho(g[0]);return a<=c&&c<b});[ini,fim]=g?trecho(g[0]):[Math.max(0,c-antes),Math.min(D,c+depois)];const w=Math.min(D,Math.max(30,(fim-ini)*2.5));va=Math.max(0,Math.min(D-w,(ini+fim-w)/2));vb=va+w}
@@ -664,7 +711,7 @@ function player(){
   lt.addEventListener('wheel',e=>{if(!D||!corte)return;e.preventDefault();const s=seg(e),w=Math.min(D,Math.max(Math.min(8,D),(vb-va)*(e.deltaY>0?1.3:1/1.3))),q=(s-va)/(vb-va);va=Math.max(0,Math.min(D-w,s-q*w));vb=va+w;linha()},{passive:false});
   const largura=new ResizeObserver(()=>lt.isConnected?linha():largura.disconnect());largura.observe(lt);
   const volta=()=>{aberto=null;trilho();tela()},em=(i,f)=>{const b=$(i);if(b)b.onclick=()=>faz(b,()=>f(b))},liga=(i,f)=>{const b=$(i);if(b)b.onclick=f};
-  liga('#vo',volta);liga('#pl',vira);liga('#ka',()=>pula(-1));liga('#kp',()=>pula(1));liga('#mi',mi);liga('#mf',mf);liga('#ac',()=>corte?salvaClipe():recorta(true));liga('#cc',()=>recorta(false));botaoClipe();
+  liga('#vo',volta);liga('#vt',emPe);liga('#en',envia);liga('#pl',vira);liga('#ka',()=>pula(-1));liga('#kp',()=>pula(1));liga('#mi',mi);liga('#mf',mf);liga('#ac',()=>corte?salvaClipe():recorta(true));liga('#cc',()=>recorta(false));botaoClipe();
   $('#nm').onkeydown=e=>{if(e.key=='Enter')salvaClipe();if(e.key=='Escape')recorta(false)};
   liga('#pv',()=>{vd.currentTime=ini;parar=fim;anda()});
   liga('#ld',()=>{lado=!lado;guardar('lado',lado);$('.ver').classList.toggle('com',lado);$('#ld').setAttribute('aria-pressed',lado);atual=-2;pinta()});
@@ -680,34 +727,64 @@ function player(){
   // Depois de um clique do mouse, o espaço volta a ser do vídeo, e não do botão clicado.
   $('.ver').addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur()});
   document.onkeydown=e=>{
-    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!/checkbox|range/.test(e.target.type)||$('#dlg').open||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!/checkbox|range/.test(e.target.type)||$('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey)return;
     const f={' ':vira,i:v.lixeira?null:mi,o:v.lixeira?null:mf,enter:corte?salvaClipe:null,f:cheia,m:mudo,arrowleft:()=>pula(-1),arrowright:()=>pula(1),escape:()=>document.fullscreenElement?null:corte?recorta(false):volta()}[e.key.toLowerCase()];
     if(f&&!(/^( |Enter)$/.test(e.key)&&e.target.tagName=='BUTTON')){e.preventDefault();f()}
   };
 }
 
+// ---------- estatísticas ----------
+const PERIODOS=[[0,'Todas'],[7,'Últimos 7 dias'],[30,'Últimos 30 dias'],[90,'Últimos 90 dias']];
+let nuDias=0,nuModo=null;
+// Uma linha da tabela: só entra na conta de vitórias a partida que tem resultado, e na de FPS a que foi medida.
+function soma(nome,l,tot){
+  const s=k=>l.reduce((a,p)=>a+(p[k]||0),0),n=l.length,r=l.filter(p=>p.venceu!=null),v=r.filter(p=>p.venceu).length,f=l.filter(p=>p.fps),m=k=>(s(k)/n).toLocaleString('pt-BR',{maximumFractionDigits:1});
+  return`<tr${tot?' class="tot"':''}><td>${esc(nome)}</td><td>${n}</td><td>${r.length?`${v} de ${r.length} (${Math.round(v/r.length*100)}%)`:'–'}</td><td>${(s('kills')/Math.max(1,s('mortes'))).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td>${m('kills')} / ${m('mortes')} / ${m('assists')}</td><td>${f.length?Math.round(f.reduce((a,p)=>a+p.fps,0)/f.length):'–'}</td></tr>`;
+}
+async function numeros(){
+  document.onkeydown=null;
+  let ps;try{ps=await api('partidas')}catch(e){return avisa(e.message,{e:1})}
+  if(aba!='numeros'||aberto)return; // trocou de aba enquanto esperava
+  const COMUM='Partidas comuns',md=p=>p.modo||COMUM,modos=[...new Set(ps.map(md))].sort((a,b)=>(b==COMUM)-(a==COMUM)||a.localeCompare(b));
+  if(!modos.includes(nuModo)&&nuModo!='')nuModo=modos[0]??'';
+  const l=ps.filter(p=>(!nuModo||md(p)==nuModo)&&(!nuDias||p.inicio>Date.now()/1000-nuDias*86400));
+  const tab=(t,k)=>{const g={};l.forEach(p=>(g[p[k]||'Não identificado']??=[]).push(p));
+    return`<h3>${t}</h3><table class="num"><tr><th>${t.slice(4,5).toUpperCase()+t.slice(5)}</th><th>Partidas</th><th>Vitórias</th><th title="Kills para cada morte">K/D</th><th title="Média de kills, mortes e assistências por partida">K/D/A médio</th><th title="Média medida pelo próprio Valorant">FPS médio</th></tr>${Object.entries(g).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([n,x])=>soma(n,x)).join('')}${soma('Total',l,1)}</table>`};
+  const s=(id,n,o,a)=>`<select id="${id}" aria-label="${n}">${o.map(([v,x])=>`<option value="${esc(v)}" ${v==a?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  $('#tela').innerHTML=`<div class="nu"><header><h2>Estatísticas</h2>${ps.length?s('nd','Período',PERIODOS,nuDias)+(modos.length>1?s('nm2','Modo',[['','Todos os modos'],...modos.map(m=>[m,m])],nuModo):''):''}</header>
+    ${!ps.length?'<p class="dica">Nenhuma partida ainda. Os números aparecem aqui quando a primeira gravação terminar.</p>':!l.length?'<p class="dica">Nenhuma partida com esses filtros.</p>':tab('Por mapa','mapa')+tab('Por agente','agente')+'<p class="dica" style="margin-top:16px">Só entram as partidas gravadas pelo ValRecord. As kills, mortes e assistências são as que apareceram no vídeo. Apagar um vídeo não muda estes números.</p>'}</div>`;
+  if($('#nd'))$('#nd').onchange=e=>{nuDias=+e.target.value;numeros()};
+  if($('#nm2'))$('#nm2').onchange=e=>{nuModo=e.target.value;numeros()};
+}
+
 // ---------- ajustes ----------
-const SECOES=[['guardar','O que guardar'],['gravacao','Gravação'],['imagem','Cor da gravação'],['espaco','Armazenamento'],['aparencia','Aparência'],['atalhos','Atalhos'],['geral','Geral']];
+const SECOES=[['guardar','O que guardar'],['gravacao','Gravação'],['som','Som'],['imagem','Cor da gravação'],['espaco','Armazenamento'],['aparencia','Aparência'],['atalhos','Atalhos'],['geral','Geral']];
 const TEMAS=[['Lisos',[['padrao','Padrão'],['onix','Ônix'],['grafite','Grafite'],['claro','Claro']]],
   ['Coloridos',[['aurora','Aurora'],['mare','Maré'],['mata','Mata'],['neon','Neon'],['fim-de-tarde','Fim de tarde'],['carmim','Carmim'],['cafe','Café'],['sorvete','Sorvete']]]];
 async function ajustes(){
   const t=$('#tela');document.onkeydown=null;
   try{cfg=await api('config')}catch(e){return avisa(e.message,{e:1})}
+  const mics=await api('microfones').catch(()=>[]);
   const c=cfg,op=(n,d,ctl)=>`<div class="op"><div>${n}<small>${d}</small></div>${ctl}</div>`;
   const tg=(k,n,d)=>`<label class="op" style="cursor:pointer"><div>${n}<small>${d}</small></div><input type="checkbox" role="switch" class="tg" name="${k}" ${c[k]?'checked':''}></label>`;
   const nu=(k,n,d,a,b)=>op(n,d,`<input type="number" name="${k}" value="${c[k]}" min="${a}" max="${b}" aria-label="${n}" required>`);
   const es=(k,n,d,o)=>op(n,d,`<select name="${k}" aria-label="${n}">${o.map(([v,x])=>`<option value="${v}" ${c[k]==v?'selected':''}>${x}</option>`).join('')}</select>`);
+  const teclas=v=>`<kbd>${esc(v.replaceAll('+',' + '))}</kbd>`,at=(k,n,d)=>op(n,d+' Clique no atalho para trocar.',`<button type="button" class="b" data-atalho="${k}" aria-label="${n}: ${esc(c[k])}. Trocar atalho">${teclas(c[k])}</button>`);
   const nivel=c.cor=='original'?50:c.cor=='fixa'?c.cor_pct:Math.round(50+50*(c.nivel_monitor||0)),amostra=vs.find(v=>v.saturacao>=1&&!v.lixeira);
+  const mi=[['','Desligado'],['padrao','Padrão do Windows'],...mics.map(m=>[esc(m.id),esc(m.nome)])];
+  if(c.microfone&&c.microfone!='padrao'&&!mics.some(m=>m.id==c.microfone))mi.push([esc(c.microfone),'Microfone desconectado']);
   const q=[[12,'Leve'],[20,'Alta'],[35,'Muito alta'],[50,'Máxima']];if(!q.some(x=>x[0]==c.mbps))q.push([c.mbps,'Personalizada']);
+  const taxa=Math.round(c.mbps*(c.linhas>1080?1.6:1)*(c.fps>60?1.5:1));
   t.innerHTML=`<div class="aj"><aside><h2>Ajustes</h2>${SECOES.map(([k,n])=>`<button data-s="${k}">${n}</button>`).join('')}</aside><form class="rola" id="fm">
   <section id="s-guardar"><h3>O que guardar</h3><div class="gr">${tg('destaques','Vídeo de destaques','Um vídeo por partida, com todas as suas kills. Fica pronto quando a partida termina.')}${tg('clipes','Um clipe por jogada','Quando a partida termina, salva cada jogada num arquivo separado, na aba Clipes. As kills do mesmo round ficam no mesmo clipe.')}${c.clipes?nu('minimo_kills','Mínimo de kills por clipe','Com 2, só vira clipe de double kill em diante.',1,5):''}${tg('semana','Melhores da semana','Um vídeo só por semana, que cresce a cada partida com as suas melhores jogadas. O que já entrou não sai.')}${c.semana?es('semana_kills','Jogadas que entram nele','Com 3K, 4K e Ace, uma partida sem nenhuma delas entra com a sua melhor dupla. Com todas a partir de 2 kills, o vídeo cresce uns 2 minutos por partida.',[[3,'3K, 4K e Ace'],[2,'Todas a partir de 2 kills'],[4,'Só 4K e Ace']]):''}${tg('inteira','Partida inteira','Também guarda a partida do começo ao fim. Ocupa uns 5 GB por partida na qualidade alta.')}${nu('antes_s','Segundos antes da kill','Quanto do vídeo entra antes de cada jogada.',1,60)}${nu('depois_s','Segundos depois da kill','Quanto entra depois.',1,60)}</div></section>
-  <section id="s-gravacao"><h3>Gravação</h3><div class="gr">${tg('gravar_sozinho','Gravar sozinho','Começa quando a partida começa e termina quando ela acaba. Menus e treino ficam de fora.')}${es('mbps','Qualidade',`1080p a 60 FPS. Agora: ${c.mbps} Mbps, uns ${Math.round(c.mbps*7.5)} MB por minuto de vídeo.`,q)}${tg('so_som_do_jogo','Só o som do jogo','Deixa de fora o Discord, a música e o resto do PC. Desligado, grava tudo o que você ouve.')}${op('Placa de vídeo','Quem comprime o vídeo, sem usar o processador.',`<span>${esc(est.encoder||'Testando…')}</span>`)}</div></section>
+  <section id="s-gravacao"><h3>Gravação</h3><div class="gr">${tg('gravar_sozinho','Gravar sozinho','Começa quando a partida começa e termina quando ela acaba. Menus e treino ficam de fora.')}${es('mbps','Qualidade',`Agora: ${taxa} Mbps, uns ${Math.round(taxa*7.5)} MB por minuto de vídeo.`,q)}${es('linhas','Resolução','1440p só vale se o jogo estiver em 1440p ou mais. Ocupa uns 60% a mais.',[[1080,'1080p'],[1440,'1440p']])}${es('fps','Quadros por segundo','120 deixa a câmera lenta mais lisa, mas exige mais da placa de vídeo e ocupa uns 50% a mais. Os vídeos para Discord, WhatsApp e redes sociais continuam a 60 ou menos.',[[60,'60'],[120,'120']])}${es('proporcao','Se a tela não for 16:9','Vale para quem joga em 4:3, 16:10 ou ultralargo. Em 16:9 não muda nada. É experimental: confira se as kills foram encontradas.',[['barras','Completar com barras pretas'],['jogo','Gravar no formato do jogo'],['esticar','Esticar até encher']])}${op('Placa de vídeo','Quem comprime o vídeo, sem usar o processador.',`<span>${esc(est.encoder||'Testando…')}</span>`)}</div></section>
+  <section id="s-som"><h3>Som</h3><div class="gr">${tg('so_som_do_jogo','Só o som do jogo','Deixa de fora o Discord, a música e o resto do PC. Desligado, grava tudo o que você ouve.')}${es('microfone','Microfone','Grava a sua voz junto com o jogo, mesmo quando você está mudo nele. Vale a partir da próxima gravação.',mi)}${c.microfone?tg('faixas_separadas','Voz também em faixa separada','Para editar: além do som normal, o vídeo guarda uma faixa só com o jogo e outra só com a voz. No editor, silencie a primeira e use as outras duas. Ocupa uns 2 MB a mais por minuto.')+es('microfone_ruido','Tirar o ruído','Limpa ventoinha, chiado, teclado e conversa ao fundo, só da sua voz. Forte tira mais, mas pode mudar um pouco a voz. Usa cerca de 1% do processador enquanto grava.',[['desligado','Desligado'],['normal','Normal'],['forte','Forte']])+op('Volume da voz','100% é como ela chega do microfone.',`<input type="range" name="microfone_volume" min="0" max="200" step="5" value="${c.microfone_volume}" aria-label="Volume da voz"><output class="num">${c.microfone_volume}%</output>`)+op('Testar o microfone','Fale e veja a barra subir: ela mostra a voz já limpa. Em silêncio, deve ficar quase parada. O teste não grava nada.','<meter id="nm" min="0" max="1" value="0" aria-label="Nível da voz"></meter><button type="button" class="b" id="tm">Testar</button>'):''}</div></section>
   <section id="s-imagem"><h3>Cor da gravação</h3><div class="gr">${es('cor','Cor dos vídeos','Automática: igual ao seu monitor, com o vibrance. Original do jogo: sem ele. A troca vale na hora, até no meio de uma partida. Os vídeos já gravados não mudam.',[['monitor','Automática'],['fixa','Ajustada por mim'],['original','Original do jogo']])}${op('Intensidade','Na escala da NVIDIA: 50% é neutro, 100% é o máximo.',`<input type="range" name="cor_pct" min="50" max="100" value="${nivel}" aria-label="Intensidade"><output class="num">${nivel}%</output>`)}${amostra?`<div class="op am"><img id="am" alt="Quadro da sua última gravação" src="/miniatura/${amostra.id}?${amostra.bytes}"><small>Arraste até esta imagem ficar igual ao que você vê no jogo.</small></div>`:''}</div></section>
   <section id="s-espaco"><h3>Armazenamento</h3><div class="gr">${op('Pasta dos vídeos',esc(c.pasta),'<button type="button" class="b" id="ep">Mudar pasta</button>')}${nu('limite_gb','Limite de espaço (GB)','Quanto os vídeos podem ocupar. Use 0 para não ter limite.',0,99999)}${es('limpeza','Quando passar do limite','Favoritos nunca são apagados.',[['partidas','Apagar partidas inteiras antigas'],['tudo','Apagar também destaques e clipes antigos'],['nada','Não apagar nada']])}${nu('lixeira_dias','Dias na lixeira','Por quanto tempo dá para restaurar o que você apagou. Use 0 para não ter prazo. Se os vídeos passarem do limite, a lixeira sai primeiro.',0,3650)}
     ${op('Outras pastas','Vídeos do OBS ou de outro gravador. O ValRecord só lê, nunca muda nada nelas.','<button type="button" class="b" id="mais">Adicionar pasta</button>')}${c.pastas_extras.map((p,i)=>`<div class="op"><div style="overflow-wrap:anywhere">${esc(p)}</div><button type="button" class="b" data-tira="${i}">Remover</button></div>`).join('')}</div></section>
   <section id="s-aparencia"><h3>Aparência</h3><div class="gr"><div class="op tms" role="radiogroup" aria-label="Tema">${TEMAS.map(([g,l])=>`<h4>${g}</h4><div class="tma">${l.map(([k,n])=>`<label class="tm"><input type="radio" name="tema" value="${k}" ${c.tema==k?'checked':''}><span class="mini" data-tema="${k}" aria-hidden="true"><nav><i></i><i></i><i></i></nav><div><b></b><b></b></div><p><i></i><i></i></p></span><span>${n}</span></label>`).join('')}</div>`).join('')}</div></div></section>
-  <section id="s-atalhos"><h3>Atalhos</h3><div class="gr">${op('Marcar um momento','Durante a gravação. Ele entra nos destaques mesmo sem kill.','<kbd>Alt + B</kbd>')}${op('Gravar ou parar','Funciona dentro do jogo.','<kbd>Alt + F7</kbd>')}${op('No vídeo','Pausar, marcar início e fim do clipe, pular de jogada.','<span><kbd>Espaço</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>←</kbd> <kbd>→</kbd></span>')}</div></section>
-  <section id="s-geral"><h3>Geral</h3><div class="gr">${tg('iniciar_com_windows','Iniciar com o Windows','Abre em segundo plano, só com o ícone ao lado do relógio.')}${tg('avisar','Avisar quando os destaques ficarem prontos','Um aviso silencioso ao lado do relógio.')}${tg('fechar_encerra','Fechar a janela encerra o app','Desligado, o ValRecord continua gravando pelo ícone ao lado do relógio.')}${op('ValRecord '+esc(est.versao||''),'Para atualizar, abra o instalador da versão nova. Para remover, use os aplicativos instalados do Windows.','<button type="button" class="b x" id="sa">Encerrar o ValRecord</button>')}</div></section></form></div>`;
+  <section id="s-atalhos"><h3>Atalhos</h3><div class="gr">${at('atalho_marcar','Marcar um momento','Durante a gravação. Ele entra nos destaques mesmo sem kill.')}${at('atalho_gravar','Gravar ou parar','Funciona dentro do jogo.')}${op('No vídeo','Pausar, marcar início e fim do clipe, pular de jogada.','<span><kbd>Espaço</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>←</kbd> <kbd>→</kbd></span>')}</div></section>
+  <section id="s-geral"><h3>Geral</h3><div class="gr">${tg('iniciar_com_windows','Iniciar com o Windows','Abre em segundo plano, só com o ícone ao lado do relógio.')}${tg('avisar','Avisar quando os destaques ficarem prontos','Um aviso silencioso ao lado do relógio.')}${est.avisa_versao?tg('avisar_versao','Avisar quando sair uma versão nova','Uma vez por dia, o app pergunta ao GitHub qual é a última. Nada é baixado sozinho, e nada seu é enviado.'):''}${tg('fechar_encerra','Fechar a janela encerra o app','Desligado, o ValRecord continua gravando pelo ícone ao lado do relógio.')}${op('ValRecord '+esc(est.versao||''),'Para atualizar, abra o instalador da versão nova. Para remover, use os aplicativos instalados do Windows.','<button type="button" class="b x" id="sa">Encerrar o ValRecord</button>')}</div></section></form></div>`;
   const fm=$('#fm'),rola=ajustes.y||0;fm.scrollTop=rola;
   const salva=async m=>{ajustes.y=fm.scrollTop;await faz(null,()=>api('config',m));await ajustes()};
   fm.onsubmit=e=>e.preventDefault();
@@ -719,8 +796,34 @@ async function ajustes(){
   };
   // O quadro já tem uma cor aplicada: a prévia mostra só a diferença até a escolhida.
   const previa=n=>{const i=$('#am');if(i)i.style.filter=`saturate(${(n/50/amostra.saturacao).toFixed(3)})`};previa(nivel);
-  fm.oninput=e=>{if(e.target.type=='range'){e.target.nextElementSibling.textContent=e.target.value+'%';previa(+e.target.value)}};
+  fm.oninput=e=>{if(e.target.type=='range'){e.target.nextElementSibling.textContent=e.target.value+'%';if(e.target.name=='cor_pct')previa(+e.target.value)}};
+  const tm=$('#tm');
+  if(tm)tm.onclick=async()=>{
+    if(tm.dataset.on)return delete tm.dataset.on;
+    tm.dataset.on=1;tm.textContent='Parar';let n=0;
+    try{
+      while(tm.isConnected&&tm.dataset.on&&!document.hidden){
+        const r=await api('microfone',{id:c.microfone,ruido:$('[name=microfone_ruido]',fm).value});
+        n=Math.max(r.nivel*$('[name=microfone_volume]',fm).value/100,n*.8);
+        $('#nm').value=n>.001?1+Math.log10(n)/3:0; // de -60 dB até o máximo
+        await new Promise(ok=>setTimeout(ok,80));
+      }
+    }catch(e){if(tm.isConnected)avisa(e.message,{e:1})}
+    if(tm.isConnected){delete tm.dataset.on;tm.textContent='Testar';$('#nm').value=0}
+  };
   $$('[data-s]').forEach(b=>b.onclick=()=>$('#s-'+b.dataset.s).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}));
+  $$('[data-atalho]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.atalho,fim=()=>{removeEventListener('keydown',tecla,true);removeEventListener('blur',fim);b.onblur=null;if(b.isConnected)b.innerHTML=teclas(c[k])};
+    const tecla=e=>{
+      e.preventDefault();e.stopPropagation();
+      if(e.key=='Escape')return fim();
+      if(e.repeat||/^(Control|Alt|Shift|Meta|AltGraph)$/.test(e.key))return;
+      // Pela posição da tecla: com Alt ou Shift, a letra que chega pode ser outra.
+      const t=/^Key[A-Z]$/.test(e.code)?e.code.slice(3):/^Digit\d$/.test(e.code)?e.code.slice(5):e.code;
+      fim();salva({[k]:[e.ctrlKey&&'Ctrl',e.altKey&&'Alt',e.shiftKey&&'Shift',t].filter(Boolean).join('+')});
+    };
+    b.textContent='Aperte o novo atalho (Esc cancela)';b.focus();b.onblur=fim;addEventListener('blur',fim);addEventListener('keydown',tecla,true);
+  });
   $$('[data-tira]').forEach(b=>b.onclick=()=>salva({pastas_extras:c.pastas_extras.filter((_,i)=>i!=b.dataset.tira)}));
   $('#ep').onclick=e=>faz(e.target,async()=>{const r=await api('escolher-pasta',{});if(r.pasta){await salva({pasta:r.pasta});avisa('Os próximos vídeos vão para essa pasta. Os que já existem continuam na antiga.')}});
   $('#mais').onclick=e=>faz(e.target,async()=>{const r=await api('escolher-pasta',{});if(r.pasta&&!c.pastas_extras.includes(r.pasta))await salva({pastas_extras:[...c.pastas_extras,r.pasta]})});
@@ -736,6 +839,7 @@ async function ciclo(){
       const a=vs.find(v=>v.id==aberto),vd=$('video'),de=vd?.getAttribute('src');
       // O vídeo aberto cresceu (as melhores da semana): continua de onde você estava.
       if(a&&de&&!de.endsWith('?'+a.bytes)&&$('#rc').hidden){const c=vd.currentTime,p=vd.paused;player();const n=$('video');n.addEventListener('loadedmetadata',()=>{n.currentTime=c;if(p)n.pause()},{once:true})}
+      if(!aberto&&aba=='numeros')numeros();
       if(!aberto&&aba!='ajustes'&&$('#lst')){const y=$('#lst').scrollTop;if(document.activeElement?.id!='bs'&&!sel.length)topo();lst();$('#lst').scrollTop=y}
     }
     if(est.mostrar&&vs.some(v=>v.id==est.mostrar)){aba='gravacoes';abre(est.mostrar)}

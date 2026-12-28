@@ -18,7 +18,7 @@ const PROGRAMA: &str = "ValRecord.exe";
 /// Só a pasta feita pelo instalador tem este arquivo.
 const DESINSTALADOR: &str = "Desinstalar.exe";
 /// O programa por último: se algo falhar antes dele, a versão antiga continua funcionando.
-const ARQUIVOS: [&str; 4] = ["ffmpeg.exe", "ffmpeg-LICENSE.txt", "README.md", PROGRAMA];
+const ARQUIVOS: [&str; 6] = ["ffmpeg.exe", "ffmpeg-LICENSE.txt", "ffmpeg-captura.patch", "supressor-LICENSE.txt", "README.md", PROGRAMA];
 /// Quem é aberto pela atualização avisa que ela deu certo.
 pub const ATUALIZADO: &str = "--atualizado";
 static FALHA: OnceLock<String> = OnceLock::new();
@@ -47,7 +47,7 @@ fn morar(pasta: &Path) {
 }
 
 /// "0.8.1" é mais nova que "0.8.0", e "0.10.0" mais nova que as duas.
-fn numeros(v: &str) -> Vec<u32> {
+pub fn numeros(v: &str) -> Vec<u32> {
     v.split('.').map(|n| n.parse().unwrap_or(0)).collect()
 }
 
@@ -142,7 +142,7 @@ fn limpar(base: &Path, tudo: bool) {
         let _ = std::fs::remove_dir_all(base.join(n));
     }
     for p in itens(base) {
-        let refaz = ext(&p, "log") || p.ends_with("instalado.json") || p.ends_with("montagem.txt");
+        let refaz = ext(&p, "log") || p.ends_with("instalado.json") || p.ends_with("montagem.txt") || p.ends_with("porta.txt");
         if refaz || (tudo && (ext(&p, "json") || ext(&p, "txt") || ext(&p, "novo"))) {
             let _ = std::fs::remove_file(p);
         }
@@ -395,7 +395,7 @@ mod testes {
             assert_eq!(ler(casa.join(n)), format!("novo {n}"));
         }
         assert_eq!(ler(casa.join("coisa do usuario.txt")), "minha");
-        assert_eq!(std::fs::read_dir(&casa).unwrap().count(), 5);
+        assert_eq!(std::fs::read_dir(&casa).unwrap().count(), ARQUIVOS.len() + 1);
         assert!(iguais(&eu, &casa));
         // Faltou o ffmpeg no pacote: nada muda na casa.
         std::fs::write(casa.join(PROGRAMA), "antigo").unwrap();
@@ -403,7 +403,7 @@ mod testes {
         assert!(trocar(&eu, &casa).is_err());
         assert_eq!(ler(casa.join(PROGRAMA)), "antigo");
         faxina(&casa);
-        assert_eq!(std::fs::read_dir(&casa).unwrap().count(), 5);
+        assert_eq!(std::fs::read_dir(&casa).unwrap().count(), ARQUIVOS.len() + 1);
         std::fs::remove_dir_all(base).unwrap();
     }
 
@@ -426,7 +426,7 @@ mod testes {
     #[test]
     fn apaga_a_versao_antiga_e_mais_nada() {
         let base = std::env::temp_dir().join(format!("valrecord-apagar-{}", std::process::id()));
-        let nossos = ["ValRecord.exe", "ffmpeg.exe", "README.md", "ffmpeg-LICENSE.txt", "ffmpeg.exe.novo", "ValRecord.velho"];
+        let nossos = ["ValRecord.exe", "ffmpeg.exe", "README.md", "ffmpeg-LICENSE.txt", "ffmpeg-captura.patch", "supressor-LICENSE.txt", "ffmpeg.exe.novo", "ValRecord.velho"];
         // Uma pasta só dele: some inteira, com a de fora que o Windows criou ao extrair.
         criar(&base.join("ValRecord (2)/ValRecord"), &nossos);
         apagar_programa(&base.join("ValRecord (2)/ValRecord"));

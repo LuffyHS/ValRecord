@@ -20,6 +20,10 @@ O programa fica no menu Iniciar, só para o seu usuário e sem pedir senha de ad
 
 ## Usar
 
+O app precisa estar aberto quando a partida começa. Para não esquecer, ligue em Ajustes, "Geral",
+"Iniciar com o Windows": ele abre em segundo plano, só com o ícone ao lado do relógio. Essa opção
+vem desligada.
+
 Jogue em 16:9. "Tela cheia em janela" é o modo mais seguro para a captura.
 
 A gravação começa com a partida e termina com ela. Menus e treino ficam de fora.
@@ -45,6 +49,12 @@ para ver quem foi. Os riscos vermelhos na barra são as suas mortes.
 - Na primeira vez que a 1.0 abre, ela também faz os clipes das partidas dos últimos 7 dias.
 - "Adicionar clipe" escolhe um trecho qualquer. O mesmo botão, ou Enter, salva. I e O marcam o
   começo e o fim, e a roda do mouse aproxima a barra.
+- "Vertical" refaz o vídeo em pé, em 1080x1920, pronto para TikTok, YouTube Shorts e Instagram
+  Reels: com a mira grande e as kills em cima, ou com a tela inteira. O original não muda, e o
+  novo fica na pasta Verticais. Durante uma gravação ele espera, para não mexer no seu FPS.
+- "Enviar" faz uma cópia menor, que cabe no Discord sem assinatura (20 MB) ou no WhatsApp (64 MB).
+  Quanto mais longo o vídeo, menor a qualidade: no Discord cabem até uns 3 minutos, e no WhatsApp,
+  uns 11. A cópia fica na pasta "Para enviar", e o original não muda.
 - Na aba Clipes, selecione vários e use "Juntar em um vídeo".
 
 Cortar não recodifica nada: leva menos de um segundo e não perde qualidade.
@@ -58,12 +68,33 @@ Cortar não recodifica nada: leva menos de um segundo e não perde qualidade.
   dupla. O que entrou não sai, nem se você apagar o vídeo daquela partida. Em Ajustes dá para
   escolher quais jogadas entram, ou desligar.
 
+## Estatísticas
+
+Na aba Estatísticas ficam as vitórias, o K/D, a média de kills, mortes e assistências e o FPS
+médio, por mapa e por agente. Dá para escolher o período e o modo. Só entram as partidas gravadas
+pelo ValRecord, e apagar um vídeo não muda os números. Eles ficam em
+`%LOCALAPPDATA%\ValRecord\partidas.json`.
+
+## Resolução, FPS e formato da tela
+
+Em Ajustes > Gravação. Sem mexer em nada, o vídeo sai em 1080p a 60 FPS.
+
+- 1440p só vale se o jogo estiver em 1440p ou mais. Ocupa uns 60% a mais.
+- 120 quadros por segundo ocupam uns 50% a mais e exigem mais da placa de vídeo. Se o seu FPS cair
+  durante o jogo, volte para 60.
+- Para quem joga em 4:3, 16:10 ou ultralargo, o vídeo pode ter barras pretas, ficar no formato do
+  jogo ou ser esticado. O app procura o kill feed nos lugares onde ele pode estar. Isso ainda é
+  experimental: confira se as suas kills foram encontradas.
+- Se a gravação cair duas vezes na mesma partida, ela volta em 1080p a 60, que exige menos.
+- Vídeos com resolução ou FPS diferentes podem ser juntados, mas aí todos viram 1080p a 60.
+
 ## Atalhos durante o jogo
 
 - Alt+B marca o momento. Ele entra nos destaques mesmo sem kill.
 - Alt+F7 começa ou para a gravação.
 
-Se o Insights estiver aberto, ele pode ocupar os mesmos atalhos.
+Para trocar, vá em Ajustes, "Atalhos", clique na combinação e aperte a nova. Se outro programa já
+a usa, como o Insights, o app avisa e a anterior continua valendo.
 
 ## Como fica pronto na hora
 
@@ -76,8 +107,15 @@ Se o Insights estiver aberto, ele pode ocupar os mesmos atalhos.
   partida não falta processar nada.
 - O vibrance da NVIDIA (ou do vibranceGUI) é aplicado na própria captura, pela placa,
   e a cor é gravada em BT.709, o padrão que todos os players mostram do mesmo jeito.
-- O som é só o do jogo, no volume cheio. Cada pacote de som e cada quadro levam a hora do
+- O som é só o do jogo, no volume cheio. Se você escolher um microfone em Ajustes > Som, a
+  sua voz entra junto. Para editar, "Voz também em faixa separada" guarda mais duas faixas: uma só
+  com o jogo e outra só com a voz. A primeira continua com tudo, e é a que os players tocam. As
+  versões para enviar e as verticais levam só ela. Cada pacote de som e cada quadro levam a hora do
   mesmo relógio do Windows, e por isso os dois ficam juntos do começo ao fim.
+- "Tirar o ruído", em Ajustes > Som, limpa ventoinha, chiado, teclado e conversa ao fundo da sua
+  voz, sem tocar no som do jogo. No Normal o ruído fica bem baixo e a voz quase não muda; no
+  Forte ele some quase todo, e a voz pode mudar um pouco. É uma rede neural (DeepFilterNet3) que roda no seu
+  processador: nada sai do PC. Se ela falhar ou o PC não der conta, a voz segue gravada como veio.
 
 Se faltar luz no meio, o arquivo continua válido até a última jogada, e volta à lista
 quando o app abrir de novo.
@@ -85,7 +123,8 @@ quando o app abrir de novo.
 ## Se algo falhar
 
 O app anota o que fez em `%LOCALAPPDATA%\ValRecord\registro.log`: quando a partida
-começou e terminou, a cor lida, o tipo de captura e de som e os erros. Nenhum nome de jogador
+começou e terminou, a cor lida, o tipo de captura e de som e os erros. Se a gravação cair no
+meio da partida, ele tenta de novo e guarda o motivo em `ultima-queda.log`, na mesma pasta. Nenhum nome de jogador
 entra nesse arquivo.
 
 ## Acertar a cor
@@ -97,6 +136,19 @@ Os vídeos já gravados não mudam.
 Um print nunca mostra o vibrance: a placa só o aplica depois, no caminho até o monitor.
 Por isso, compare a gravação com o jogo aberto, e não com um print. Se ainda houver
 diferença, arraste a intensidade: a prévia muda na hora.
+
+## Espaço em disco
+
+**Os vídeos podem ocupar até 50 GB. Quando passam disso, o app apaga sozinho, para sempre**, nesta
+ordem:
+
+1. o que está na lixeira do app;
+2. as partidas inteiras, da mais antiga para a mais nova.
+
+Destaques, clipes e o que você marcou como favorito ficam. A partida mais recente também.
+
+Para guardar uma partida inteira, marque-a com a estrela. Em Ajustes, "Armazenamento", dá para mudar
+o limite (0 é sem limite), incluir destaques e clipes antigos na limpeza ou não apagar nada.
 
 ## Aparência e lixeira
 
@@ -111,38 +163,15 @@ O painel da direita mostra o FPS médio de cada partida, medido pelo próprio Va
 Para comparar com e sem o ValRecord, use várias partidas no mesmo mapa: a variação
 normal entre duas partidas costuma passar de 1%.
 
-## Compilar
+## Código-fonte e licenças
 
-`cargo build --release` no Windows, com o Rust instalado.
+Esta é uma versão modificada do ValRecord. O projeto original está em
+https://github.com/vicentx5/ValRecord, e pode não ter tudo o que este guia descreve.
 
-Para montar o instalador, com o NSIS 3: junte numa pasta o `ValRecord.exe`, o `ffmpeg.exe`,
-o `ffmpeg-LICENSE.txt` e este arquivo, e rode
-`makensis /DPACOTE=C:\essa\pasta instalador\ValRecord.nsi`.
+O `ffmpeg.exe` que vem junto é software livre, sob a GPL versão 3, e foi modificado. A licença e a
+configuração usada estão em `ffmpeg-LICENSE.txt`, e a modificação inteira, em `ffmpeg-captura.patch`,
+na pasta do programa. Ela se aplica ao código original do FFmpeg n8.1:
+https://github.com/FFmpeg/FFmpeg/tree/n8.1
 
-O `ffmpeg.exe` é o ffmpeg 8.1 com a captura de tela ajustada: cor do monitor
-(`saturation`, que pode mudar durante a gravação com `saturation_map`), saída em BT.709
-(`output_fmt=nv12`) e a hora exata de cada quadro (`capture_clock`). A mudança está em `ffmpeg-captura.patch`, e a configuração em
-`ffmpeg-LICENSE.txt`.
-
-## Código
-
-| Arquivo | Função |
-|---|---|
-| `partida.rs` | começo, fim, mapa, agente e resultado, pelo diário do jogo |
-| `gravador.rs` | captura, encoder da placa e o ciclo da gravação |
-| `olho.rs`, `detector.rs` | procuram suas kills, mortes e assistências durante o jogo |
-| `montador.rs` | copia as jogadas para o vídeo de destaques enquanto você joga |
-| `mp4.rs` | lê e escreve MP4 |
-| `app.rs` | biblioteca, clipes, lixeira e limite de espaço |
-| `ff.rs` | análise de vídeos antigos, corte, montagem e miniatura |
-| `igualar.rs` | converte vídeos de formatos diferentes, para poderem ser emendados |
-| `melhores.rs` | etiquetas 3K, 4K e Ace, e as melhores da semana |
-| `instalar.rs`, `instalador/` | instalar, atualizar e remover |
-| `registro.rs` | diário do próprio app, para achar a causa de um problema |
-| `cor.rs` | nível de vibrance da NVIDIA e do vibranceGUI |
-| `audio.rs` | som do jogo, cada amostra na sua hora |
-| `bandeja.rs`, `atalhos.rs`, `sistema.rs`, `identidade.rs` | ícone, atalhos, janela e integração com o Windows |
-| `servidor.rs`, `ui.html` | interface local |
-
-Se uma atualização do jogo mudar o kill feed, ajuste a região e as cores em `detector.rs`.
-Se mudar o diário, ajuste `partida.rs`; até lá, a gravação vale a sessão inteira do jogo.
+O supressor de ruído é o DeepFilterNet, de Hendrik Schröter, sob a licença MIT, que está em
+`supressor-LICENSE.txt`: https://github.com/Rikorose/DeepFilterNet

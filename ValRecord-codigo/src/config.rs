@@ -48,6 +48,8 @@ pub struct Config {
     pub iniciar_com_windows: bool,
     /// Avisar na bandeja quando o vídeo da partida ficar pronto.
     pub avisar: bool,
+    /// Perguntar ao GitHub, uma vez por dia, se saiu uma versão nova.
+    pub avisar_versao: bool,
     /// Fechar a janela encerra o app, em vez de deixá-lo na bandeja.
     pub fechar_encerra: bool,
     /// Já explicou que o app continua na bandeja.
@@ -57,8 +59,21 @@ pub struct Config {
     /// Vale só para os arquivos por jogada.
     pub minimo_kills: usize,
     pub mbps: u32,
+    /// Altura do vídeo: 1080 ou 1440 (esta, só se a janela do jogo tiver tudo isso).
+    pub linhas: u32,
+    pub fps: u32,
+    /// Numa tela que não é 16:9: "barras", "jogo" (do formato do jogo) ou "esticar".
+    pub proporcao: String,
     /// Só o que o jogo toca, ou tudo o que toca no PC.
     pub so_som_do_jogo: bool,
+    /// De qual microfone gravar a voz. Vazio: nenhum. "padrao": o do Windows.
+    pub microfone: String,
+    /// 100 = como ela chega.
+    pub microfone_volume: u32,
+    /// Tirar o ruído da voz: "desligado", "normal" ou "forte".
+    pub microfone_ruido: String,
+    /// Guardar também o jogo e a voz cada um na sua faixa, para editar.
+    pub faixas_separadas: bool,
     pub cor: Cor,
     /// Na escala do painel da NVIDIA: 50 é neutro, 100 é o máximo.
     pub cor_pct: u32,
@@ -72,6 +87,9 @@ pub struct Config {
     /// Kills no mesmo round para uma jogada entrar nelas. Com 3, uma partida sem nenhuma
     /// entra com a melhor dupla.
     pub semana_kills: u32,
+    /// Atalhos que funcionam dentro do jogo, como "Alt+B".
+    pub atalho_marcar: String,
+    pub atalho_gravar: String,
     /// As cores do app.
     pub tema: String,
     /// Até onde esta configuração já foi atualizada. Sem o campo, é de antes da 1.0.
@@ -92,13 +110,21 @@ impl Default for Config {
             gravar_sozinho: true,
             iniciar_com_windows: false,
             avisar: true,
+            avisar_versao: true,
             fechar_encerra: false,
             avisou_bandeja: false,
             antes_s: 8.0,
             depois_s: 4.0,
             minimo_kills: 2,
             mbps: 20,
+            linhas: 1080,
+            fps: 60,
+            proporcao: "barras".into(),
             so_som_do_jogo: true,
+            microfone: String::new(),
+            microfone_volume: 100,
+            microfone_ruido: "normal".into(),
+            faixas_separadas: false,
             cor: Cor::Monitor,
             cor_pct: 75,
             limite_gb: 50,
@@ -106,6 +132,8 @@ impl Default for Config {
             lixeira_dias: 7,
             semana: true,
             semana_kills: 3,
+            atalho_marcar: crate::atalhos::MARCAR.into(),
+            atalho_gravar: crate::atalhos::GRAVAR.into(),
             tema: "padrao".into(),
             revisao: 1,
         }
@@ -141,6 +169,10 @@ impl Config {
         c.unwrap_or_default().converter()
     }
     fn converter(mut self) -> Self {
+        // Um ajuste editado à mão e errado não pode impedir de trocar o outro.
+        if !crate::atalhos::valido(&self.atalho_marcar) || !crate::atalhos::valido(&self.atalho_gravar) {
+            (self.atalho_marcar, self.atalho_gravar) = (crate::atalhos::MARCAR.into(), crate::atalhos::GRAVAR.into());
+        }
         if let Some(m) = self.modo.take() {
             self.destaques = m != Modo::Completa;
             self.inteira = m != Modo::Kills;
@@ -155,7 +187,19 @@ impl Config {
         self.antes_s = self.antes_s.clamp(1.0, 60.0);
         self.depois_s = self.depois_s.clamp(1.0, 60.0);
         self.mbps = self.mbps.clamp(5, 80);
+        self.linhas = if self.linhas >= 1440 { 1440 } else { 1080 };
+        self.fps = if self.fps >= 120 { 120 } else { 60 };
+        if !matches!(&self.proporcao[..], "barras" | "jogo" | "esticar") {
+            self.proporcao = Self::default().proporcao;
+        }
         self.cor_pct = self.cor_pct.clamp(50, 100);
+        self.microfone_volume = self.microfone_volume.min(200);
+        if !matches!(&self.microfone_ruido[..], "desligado" | "normal" | "forte") {
+            self.microfone_ruido = Self::default().microfone_ruido;
+        }
+        if self.microfone.len() > 300 || self.microfone.chars().any(char::is_control) {
+            self.microfone.clear();
+        }
         self.minimo_kills = self.minimo_kills.clamp(1, 5);
         self.semana_kills = self.semana_kills.clamp(2, 5);
         self.lixeira_dias = self.lixeira_dias.min(3650);
@@ -180,6 +224,12 @@ impl Config {
     }
     pub fn melhores_dir(&self) -> PathBuf {
         self.pasta.join("Melhores")
+    }
+    pub fn verticais_dir(&self) -> PathBuf {
+        self.pasta.join("Verticais")
+    }
+    pub fn envios_dir(&self) -> PathBuf {
+        self.pasta.join("Para enviar")
     }
     pub fn lixeira_dir(&self) -> PathBuf {
         self.pasta.join("Lixeira")
